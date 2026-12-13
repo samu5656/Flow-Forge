@@ -22,7 +22,7 @@ const sanitizeHistory = (history = []) => {
     const mapped = history
         .filter((item) => item && typeof item.content === "string" && item.content.trim().length > 0)
         .map((item) => ({
-            role: item.role === "assistant" ? "model" : "user",
+            role: item.role === "assistant" || item.role === "model" ? "model" : "user",
             parts: [{ text: item.content }],
         }));
 

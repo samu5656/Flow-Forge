@@ -7,7 +7,7 @@ export const chatSchema = z.object({
 
     history: z.array(
         z.object({
-            role: z.enum(["user", "assistant"]),
+            role: z.enum(["user", "assistant", "model"]),
             content: z.string().min(1)
         })
     ).optional().default([])
