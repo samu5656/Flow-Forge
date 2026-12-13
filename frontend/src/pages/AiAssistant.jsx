@@ -1,10 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
   Bot,
-  Sparkles,
-  Send,
-  Database,
-  FileText,
   CornerDownLeft,
   Loader2,
   Trash2,
@@ -13,27 +9,33 @@ import {
   AlertCircle,
   CheckCircle2,
   BookOpen,
-  FolderGit2,
-  Calendar,
   Layers,
   Search,
+  FileText,
+  Sparkles,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useAuth } from '../context/AuthContext';
 import { aiApi, documentApi } from '../api/client';
 
+const CATEGORY_LABELS = {
+  ARCHITECTURE: 'Architecture',
+  API: 'Technical Specs',
+  ONBOARDING: 'Onboarding',
+  GENERAL: 'General',
+};
+
 export const AiAssistant = () => {
   const { currentOrg, currentProject } = useWorkspace();
   const { user } = useAuth();
 
-  const [activeModel, setActiveModel] = useState('Google Gemini (Live Project Context)');
   const [isProcessing, setIsProcessing] = useState(false);
   const [history, setHistory] = useState([]);
   const [messages, setMessages] = useState([
     {
       id: 1,
       sender: 'assistant',
-      text: `Hello ${user?.name?.split(' ')[0] || 'Developer'}! I am your FlowForge AI Assistant.\n\nI have access to live database context for ${currentProject?.name || 'your active project'}, including current issues, tasks, milestones, labels, and project documentation.\n\nHow can I help you? You can ask me to analyze project status, summarize critical bugs, create new issues, or add subtasks!`,
+      text: `Hello ${user?.name?.split(' ')[0] || 'there'}! I am your FlowForge AI Assistant.\n\nI have context for ${currentProject?.name || 'your active project'}, including issues, tasks, milestones, labels, and your team's knowledge base.\n\nHow can I help you today? You can ask me to summarize project progress, identify open priorities, create new tasks, or answer questions from your documentation.`,
       timestamp: 'Just now',
     },
   ]);
@@ -46,10 +48,10 @@ export const AiAssistant = () => {
   const [isKbDrawerOpen, setIsKbDrawerOpen] = useState(false);
   const [docSearchQuery, setDocSearchQuery] = useState('');
 
-  // Knowledge Base Document Ingestion Modal
+  // Knowledge Base Document Modal
   const [isDocModalOpen, setIsDocModalOpen] = useState(false);
   const [docTitle, setDocTitle] = useState('');
-  const [docCategory, setDocCategory] = useState('ARCHITECTURE');
+  const [docCategory, setDocCategory] = useState('GENERAL');
   const [docContent, setDocContent] = useState('');
   const [isIngestingDoc, setIsIngestingDoc] = useState(false);
   const [docSuccessMsg, setDocSuccessMsg] = useState('');
@@ -65,7 +67,6 @@ export const AiAssistant = () => {
     scrollToBottom();
   }, [messages, isProcessing]);
 
-  // Fetch indexed project documents whenever project changes
   const fetchDocuments = async () => {
     if (!currentOrg?.id || !currentProject?.id) {
       setDocuments([]);
@@ -92,7 +93,7 @@ export const AiAssistant = () => {
         {
           id: Date.now(),
           sender: 'assistant',
-          text: `Active project switched to "${currentProject.name}". Context is now synchronized with this project.`,
+          text: `Switched active project to "${currentProject.name}". I'm ready to help with this project.`,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         },
       ]);
@@ -100,12 +101,11 @@ export const AiAssistant = () => {
     }
   }, [currentOrg?.id, currentProject?.id]);
 
-  // Prompt suggestions
   const samplePrompts = [
     'What is the current status of all issues in this project?',
     'List all unresolved tasks that need attention',
-    'Create an issue titled "Security audit: Verify JWT refresh tokens"',
-    'Summarize this project architecture and knowledge base documents',
+    'Create an issue titled "Q3 Compliance & Security Review"',
+    'Summarize our project documentation and key goals',
   ];
 
   const handleSend = async (textToSend) => {
@@ -113,7 +113,7 @@ export const AiAssistant = () => {
     if (!query.trim() || isProcessing) return;
 
     if (!currentOrg?.id || !currentProject?.id) {
-      setErrorBanner('Please select an Organization and a Project from the sidebar before chatting with AI.');
+      setErrorBanner('Please select an Organization and a Project from the sidebar before starting a conversation.');
       return;
     }
 
@@ -130,42 +130,49 @@ export const AiAssistant = () => {
     setIsProcessing(true);
 
     try {
+      const cleanHistory = history
+        .filter((h) => h && (h.role === 'user' || h.role === 'assistant') && typeof h.content === 'string' && h.content.trim())
+        .slice(-10);
+
       const res = await aiApi.chat(currentOrg.id, currentProject.id, {
         message: query.trim(),
-        history: history,
+        history: cleanHistory,
       });
 
       if (res.data?.success && res.data?.data) {
         const { reply, history: updatedHistory } = res.data.data;
         if (updatedHistory && Array.isArray(updatedHistory)) {
-          setHistory(updatedHistory);
+          setHistory(updatedHistory.slice(-12));
         }
 
         const botMessage = {
           id: Date.now() + 1,
           sender: 'assistant',
-          text: reply || 'I received your request but have no response content.',
+          text: reply || 'I received your request, but no response was returned.',
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         };
 
         setMessages((prev) => [...prev, botMessage]);
       } else {
-        throw new Error(res.data?.message || 'Unexpected response format from AI service.');
+        throw new Error(res.data?.message || 'Unable to process your request.');
       }
     } catch (err) {
       console.error('AI chat error:', err);
+      const status = err.response?.status;
       const errMsg =
-        err.response?.data?.message ||
-        err.response?.data?.error ||
-        err.message ||
-        'Failed to communicate with FlowForge AI backend.';
+        status && status >= 500
+          ? 'The AI assistant is temporarily unavailable. Please try again in a moment.'
+          : err.response?.data?.message ||
+            err.response?.data?.error ||
+            err.message ||
+            'Unable to reach the AI assistant right now.';
 
       setMessages((prev) => [
         ...prev,
         {
           id: Date.now() + 1,
           sender: 'assistant',
-          text: `⚠️ **AI Service Error**: ${errMsg}\n\nPlease check your backend GEMINI_API_KEY and network connectivity.`,
+          text: errMsg,
           isError: true,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         },
@@ -191,7 +198,8 @@ export const AiAssistant = () => {
       });
 
       if (res.data?.success) {
-        setDocSuccessMsg('Document successfully added to Project Knowledge Base!');
+        setDocSuccessMsg('Document added to the Project Knowledge Base.');
+        const savedTitle = docTitle.trim();
         setDocTitle('');
         setDocContent('');
         await fetchDocuments();
@@ -205,26 +213,26 @@ export const AiAssistant = () => {
           {
             id: Date.now(),
             sender: 'assistant',
-            text: `📄 Ingested new architecture document "${docTitle.trim()}" (${docCategory}). The document has been saved and is now accessible by the AI assistant.`,
+            text: `Added "${savedTitle}" to the project knowledge base. You can now ask questions referencing this document.`,
             timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
           },
         ]);
       }
     } catch (err) {
-      console.error('Failed to ingest document:', err);
-      setDocErrorMsg(err.response?.data?.message || 'Failed to ingest and embed document.');
+      console.error('Failed to save document:', err);
+      setDocErrorMsg(err.response?.data?.message || 'Unable to save document. Please try again.');
     } finally {
       setIsIngestingDoc(false);
     }
   };
 
   const handleDeleteDocument = async (docId, title) => {
-    if (!window.confirm(`Delete document "${title}" from project knowledge base?`)) return;
+    if (!window.confirm(`Remove "${title}" from the project knowledge base?`)) return;
     try {
       await documentApi.delete(currentOrg.id, currentProject.id, docId);
       setDocuments((prev) => prev.filter((d) => d.id !== docId));
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to delete document.');
+      setErrorBanner(err.response?.data?.message || 'Failed to delete document.');
     }
   };
 
@@ -234,7 +242,7 @@ export const AiAssistant = () => {
       {
         id: Date.now(),
         sender: 'assistant',
-        text: `Conversation cleared. What project context would you like to explore next?`,
+        text: 'Conversation cleared. How else can I assist with your project?',
         timestamp: 'Just now',
       },
     ]);
@@ -262,19 +270,15 @@ export const AiAssistant = () => {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 shrink-0">
         <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight flex items-center space-x-2">
-            <span>AI Project Assistant</span>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 font-mono">
-              Smart Assistant
-            </span>
+          <h1 className="text-2xl font-bold text-white tracking-tight">
+            AI Project Assistant
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Intelligent assistant connected to your project workspace, tasks, deliverables, and documentation.
+            Workspace intelligence connected to your project tasks, milestones, and team documentation.
           </p>
         </div>
 
         <div className="flex items-center space-x-2">
-          {/* Knowledge Base Manager Button */}
           <button
             onClick={() => setIsKbDrawerOpen(true)}
             disabled={!currentProject}
@@ -284,28 +288,18 @@ export const AiAssistant = () => {
             <span>Knowledge Base ({documents.length})</span>
           </button>
 
-          {/* Document Ingestion Button */}
           <button
             onClick={() => setIsDocModalOpen(true)}
             disabled={!currentProject}
             className="px-3 py-1.5 rounded-xl bg-purple-600/30 hover:bg-purple-600/50 text-purple-200 border border-purple-500/40 text-xs font-medium flex items-center space-x-1.5 transition-colors disabled:opacity-50"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>+ Add Document</span>
+            <span>Add Document</span>
           </button>
-
-          {/* Model Selector */}
-          <select
-            value={activeModel}
-            onChange={(e) => setActiveModel(e.target.value)}
-            className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-800 text-purple-300 text-xs font-mono focus:outline-none"
-          >
-            <option value="Google Gemini (Live Project Context)">Google Gemini (Live Project Context)</option>
-          </select>
 
           <button
             onClick={clearChat}
-            title="Clear Chat"
+            title="Clear conversation"
             className="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-white transition-colors"
           >
             <Trash2 className="w-4 h-4" />
@@ -313,23 +307,23 @@ export const AiAssistant = () => {
         </div>
       </div>
 
-      {/* RAG Context Strip */}
+      {/* Project Context Strip */}
       <div className="glass-panel p-3 rounded-xl border border-slate-800/80 flex flex-wrap items-center justify-between gap-3 text-xs shrink-0">
-        <div className="flex items-center space-x-2 text-slate-400 font-mono text-[11px]">
-          <Database className="w-3.5 h-3.5 text-purple-400" />
-          <span>Active Context:</span>
+        <div className="flex items-center space-x-2 text-slate-400 text-[11px]">
+          <Sparkles className="w-3.5 h-3.5 text-purple-400" />
+          <span>Active Project:</span>
           <span className="text-slate-200 font-semibold">{currentProject?.name || 'No Project Selected'}</span>
           {currentOrg && (
             <span className="text-slate-500">({currentOrg.name})</span>
           )}
-          <span className="text-slate-500">•</span>
-          <span className="text-purple-300">{documents.length} Project Documents</span>
+          <span className="text-slate-600">•</span>
+          <span className="text-purple-300 font-medium">{documents.length} Knowledge Base Docs</span>
         </div>
 
-        <div className="flex items-center space-x-2 text-[11px] font-mono">
-          <span className="text-emerald-400 flex items-center space-x-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            <span>Assistant Online</span>
+        <div className="flex items-center space-x-2 text-[11px]">
+          <span className="text-emerald-400 flex items-center space-x-1.5 font-medium">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+            <span>Ready</span>
           </span>
         </div>
       </div>
@@ -368,7 +362,7 @@ export const AiAssistant = () => {
               >
                 <div className="whitespace-pre-wrap">{m.text}</div>
 
-                <div className="text-[9px] text-slate-500 text-right font-mono">
+                <div className={`text-[10px] text-right ${m.sender === 'user' ? 'text-brand-200/80' : 'text-slate-500'}`}>
                   {m.timestamp}
                 </div>
               </div>
@@ -376,9 +370,9 @@ export const AiAssistant = () => {
           ))}
 
           {isProcessing && (
-            <div className="flex items-center space-x-3 text-xs text-purple-300 font-mono">
+            <div className="flex items-center space-x-3 text-xs text-purple-300">
               <Loader2 className="w-4 h-4 animate-spin" />
-              <span>FlowForge AI is analyzing live project context and querying Gemini...</span>
+              <span>Reviewing project details and preparing a response...</span>
             </div>
           )}
 
@@ -386,9 +380,9 @@ export const AiAssistant = () => {
         </div>
 
         {/* Prompt Suggestions */}
-        <div className="px-6 py-2 border-t border-slate-800/80 bg-slate-950/40 flex items-center space-x-2 overflow-x-auto">
-          <span className="text-[10px] uppercase font-bold text-slate-500 font-mono shrink-0">
-            Suggested:
+        <div className="px-6 py-2.5 border-t border-slate-800/80 bg-slate-950/40 flex items-center space-x-2 overflow-x-auto">
+          <span className="text-[10px] uppercase font-bold text-slate-500 shrink-0">
+            Suggestions:
           </span>
           {samplePrompts.map((p, idx) => (
             <button
@@ -415,7 +409,7 @@ export const AiAssistant = () => {
             value={input}
             disabled={isProcessing}
             onChange={(e) => setInput(e.target.value)}
-            placeholder={`Ask AI about ${currentProject?.name || 'FlowForge'} project issues, tasks, or request issue creation...`}
+            placeholder={`Ask about ${currentProject?.name || 'your project'} tasks, milestones, or documentation...`}
             className="flex-1 py-2.5 px-4 rounded-xl bg-slate-900 border border-slate-800 text-slate-100 text-xs placeholder-slate-500 focus:outline-none focus:border-purple-500"
           />
           <button
@@ -423,7 +417,7 @@ export const AiAssistant = () => {
             disabled={isProcessing || !input.trim()}
             className="py-2.5 px-4 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-semibold shadow-md flex items-center space-x-1.5 transition-colors"
           >
-            <span>Ask Copilot</span>
+            <span>Send</span>
             <CornerDownLeft className="w-3.5 h-3.5" />
           </button>
         </form>
@@ -433,7 +427,6 @@ export const AiAssistant = () => {
       {isKbDrawerOpen && (
         <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/70 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="w-full max-w-xl h-full glass-panel border-l border-slate-800 shadow-2xl flex flex-col bg-[#0c1222] animate-in slide-in-from-right duration-200">
-            {/* Drawer Header */}
             <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
               <div className="flex items-center space-x-2.5">
                 <div className="p-2 rounded-lg bg-purple-500/20 text-purple-300 border border-purple-500/30">
@@ -442,7 +435,7 @@ export const AiAssistant = () => {
                 <div>
                   <h3 className="text-sm font-bold text-white">Project Knowledge Base</h3>
                   <p className="text-[11px] text-slate-400">
-                    Documents embedded as vector embeddings for semantic retrieval
+                    Centralized documentation, briefs, and guidelines for your team and AI assistant
                   </p>
                 </div>
               </div>
@@ -454,7 +447,6 @@ export const AiAssistant = () => {
               </button>
             </div>
 
-            {/* Search & Actions */}
             <div className="p-4 border-b border-slate-800/80 flex items-center gap-2">
               <div className="relative flex-1">
                 <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -462,7 +454,7 @@ export const AiAssistant = () => {
                   type="text"
                   value={docSearchQuery}
                   onChange={(e) => setDocSearchQuery(e.target.value)}
-                  placeholder="Search indexed documents..."
+                  placeholder="Search project documents..."
                   className="w-full pl-9 pr-3 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-200 focus:outline-none focus:border-purple-500"
                 />
               </div>
@@ -478,19 +470,18 @@ export const AiAssistant = () => {
               </button>
             </div>
 
-            {/* Document List */}
             <div className="flex-1 overflow-y-auto p-4 space-y-3">
               {loadingDocs ? (
                 <div className="py-20 text-center text-slate-500 flex flex-col items-center space-y-2">
                   <Loader2 className="w-5 h-5 animate-spin text-purple-400" />
-                  <span className="text-xs font-mono">Loading project documents...</span>
+                  <span className="text-xs">Loading project documents...</span>
                 </div>
               ) : filteredDocs.length === 0 ? (
                 <div className="py-16 text-center text-slate-500 space-y-2">
                   <FileText className="w-8 h-8 mx-auto opacity-40 text-purple-400" />
                   <p className="text-xs font-medium text-slate-300">No documents found</p>
                   <p className="text-[11px] text-slate-500 max-w-xs mx-auto">
-                    Add specifications, requirements, project briefs, or guides to help your AI assistant understand your project.
+                    Add specifications, requirements, project briefs, or guides to help your team and AI assistant stay aligned.
                   </p>
                 </div>
               ) : (
@@ -501,8 +492,8 @@ export const AiAssistant = () => {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center space-x-2">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-mono border ${categoryBadgeColors[doc.category] || categoryBadgeColors.GENERAL}`}>
-                          {doc.category}
+                        <span className={`px-2 py-0.5 rounded text-[10px] font-medium border ${categoryBadgeColors[doc.category] || categoryBadgeColors.GENERAL}`}>
+                          {CATEGORY_LABELS[doc.category] || doc.category}
                         </span>
                         <h4 className="text-xs font-bold text-white group-hover:text-purple-300 transition-colors">
                           {doc.title}
@@ -517,13 +508,13 @@ export const AiAssistant = () => {
                       </button>
                     </div>
 
-                    <p className="text-[11px] text-slate-400 line-clamp-3 leading-relaxed whitespace-pre-wrap font-sans">
+                    <p className="text-[11px] text-slate-400 line-clamp-3 leading-relaxed whitespace-pre-wrap">
                       {doc.content}
                     </p>
 
-                    <div className="pt-2 border-t border-slate-800/60 flex items-center justify-between text-[10px] font-mono text-slate-500">
+                    <div className="pt-2 border-t border-slate-800/60 flex items-center justify-between text-[10px] text-slate-500">
                       <span>{doc.content?.length || 0} characters</span>
-                      <span>Indexed {new Date(doc.createdAt).toLocaleDateString()}</span>
+                      <span>Added {new Date(doc.createdAt).toLocaleDateString()}</span>
                     </div>
                   </div>
                 ))
@@ -533,7 +524,7 @@ export const AiAssistant = () => {
         </div>
       )}
 
-      {/* Ingest Project Document Modal */}
+      {/* Add Project Document Modal */}
       {isDocModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-200">
           <div className="w-full max-w-lg glass-panel rounded-2xl border border-slate-800 shadow-2xl p-6 animate-in zoom-in-95 duration-150 bg-[#0c1222]">
@@ -542,7 +533,7 @@ export const AiAssistant = () => {
                 <BookOpen className="w-5 h-5 text-purple-400" />
                 <div>
                   <h3 className="text-sm font-bold text-white">Add Project Document</h3>
-                  <p className="text-[11px] text-slate-400">Add documentation to your project knowledge base</p>
+                  <p className="text-[11px] text-slate-400">Share documentation in your project knowledge base</p>
                 </div>
               </div>
               <button
@@ -577,7 +568,7 @@ export const AiAssistant = () => {
                   required
                   value={docTitle}
                   onChange={(e) => setDocTitle(e.target.value)}
-                  placeholder="e.g. Authentication & Token Architecture"
+                  placeholder="e.g. Q3 Product Requirements & Guidelines"
                   className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-100 text-xs focus:outline-none focus:border-purple-500"
                 />
               </div>
@@ -591,24 +582,24 @@ export const AiAssistant = () => {
                   onChange={(e) => setDocCategory(e.target.value)}
                   className="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-100 text-xs focus:outline-none focus:border-purple-500"
                 >
-                  <option value="ARCHITECTURE">ARCHITECTURE</option>
-                  <option value="API">API</option>
-                  <option value="ONBOARDING">ONBOARDING</option>
-                  <option value="GENERAL">GENERAL</option>
+                  <option value="GENERAL">General</option>
+                  <option value="ARCHITECTURE">Architecture</option>
+                  <option value="API">Technical Specs</option>
+                  <option value="ONBOARDING">Onboarding</option>
                 </select>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Document Content (Markdown / Text)
+                  Document Content
                 </label>
                 <textarea
                   required
                   rows={6}
                   value={docContent}
                   onChange={(e) => setDocContent(e.target.value)}
-                  placeholder="Paste documentation content, schema details, or system flow for AI vector indexing..."
-                  className="w-full p-3 rounded-xl bg-slate-950 border border-slate-800 text-slate-100 text-xs font-mono focus:outline-none focus:border-purple-500"
+                  placeholder="Paste project briefs, standard operating procedures, specifications, or onboarding notes..."
+                  className="w-full p-3 rounded-xl bg-slate-950 border border-slate-800 text-slate-100 text-xs focus:outline-none focus:border-purple-500 leading-relaxed"
                 />
               </div>
 
@@ -630,7 +621,7 @@ export const AiAssistant = () => {
                   ) : (
                     <Plus className="w-3.5 h-3.5" />
                   )}
-                  <span>{isIngestingDoc ? 'Computing Vector Embeddings...' : 'Ingest & Embed'}</span>
+                  <span>{isIngestingDoc ? 'Saving Document...' : 'Save Document'}</span>
                 </button>
               </div>
             </form>

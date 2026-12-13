@@ -1,11 +1,10 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
-
 /**
  * Converts text into a mathematical vector using Gemini embeddings.
  */
 export const generateEmbedding = async (text) => {
+    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
     const model = genAI.getGenerativeModel({ model: "gemini-embedding-001" });
     const result = await model.embedContent(text);
     return result.embedding.values;
@@ -16,6 +15,10 @@ export const generateEmbedding = async (text) => {
  * Returns a value between -1.0 and 1.0 (higher = more semantically similar).
  */
 export const cosineSimilarity = (vecA, vecB) => {
+    if (!Array.isArray(vecA) || !Array.isArray(vecB) || vecA.length === 0 || vecA.length !== vecB.length) {
+        return 0;
+    }
+
     let dotProduct = 0;
     let normA = 0;
     let normB = 0;

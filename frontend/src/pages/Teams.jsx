@@ -11,11 +11,16 @@ import {
   X,
   UserPlus,
   UserMinus,
-  Mail,
-  User,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { teamApi, orgApi } from '../api/client';
+
+const ROLE_LABELS = {
+  ADMIN: 'Admin',
+  TEAM_LEAD: 'Team Lead',
+  DEVOPS: 'Operations',
+  MEMBER: 'Member',
+};
 
 export const Teams = () => {
   const { currentOrg } = useWorkspace();
@@ -117,7 +122,7 @@ export const Teams = () => {
       await teamApi.delete(currentOrg.id, teamId);
       setTeams((prev) => prev.filter((t) => t.id !== teamId));
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to delete team.');
+      setError(err.response?.data?.message || 'Failed to delete team.');
     }
   };
 
@@ -146,29 +151,26 @@ export const Teams = () => {
       await teamApi.removeMember(currentOrg.id, teamId, userId);
       await fetchTeamsAndMembers();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to remove member from team.');
+      setError(err.response?.data?.message || 'Failed to remove member from team.');
     }
   };
 
   const roles = [
-    { name: 'ADMIN', badge: 'bg-rose-500/10 text-rose-300 border-rose-500/20', desc: 'Full workspace permissions, projects, & settings' },
-    { name: 'TEAM_LEAD', badge: 'bg-purple-500/10 text-purple-300 border-purple-500/20', desc: 'Manage project milestones, issues, and assignments' },
-    { name: 'DEVOPS', badge: 'bg-cyan-500/10 text-cyan-300 border-cyan-500/20', desc: 'Deployments, GitHub webhooks, & CI/CD pipeline access' },
-    { name: 'MEMBER', badge: 'bg-slate-500/10 text-slate-300 border-slate-500/20', desc: 'Standard developer contributor & issue assignee' },
+    { name: 'Admin', badge: 'bg-rose-500/10 text-rose-300 border-rose-500/20', desc: 'Full workspace control, project oversight, and access settings' },
+    { name: 'Team Lead', badge: 'bg-purple-500/10 text-purple-300 border-purple-500/20', desc: 'Manage project milestones, tasks, approvals, and assignments' },
+    { name: 'Operations', badge: 'bg-cyan-500/10 text-cyan-300 border-cyan-500/20', desc: 'Release approvals, integrations, and environment oversight' },
+    { name: 'Member', badge: 'bg-slate-500/10 text-slate-300 border-slate-500/20', desc: 'Collaborate on assigned issues, tasks, and documentation' },
   ];
 
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight flex items-center space-x-2">
-            <span>Teams & Access Directory</span>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-brand-500/20 text-brand-300 border border-brand-500/30 font-mono">
-              Live API
-            </span>
+          <h1 className="text-2xl font-bold text-white tracking-tight">
+            Teams &amp; Access Control
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Workspace: <span className="text-slate-200 font-semibold">{currentOrg?.name || 'Select Workspace'}</span> • Members: <span className="text-brand-300">{orgMembers.length}</span>
+            Workspace: <span className="text-slate-200 font-semibold">{currentOrg?.name || 'Select Workspace'}</span> • Members: <span className="text-brand-300 font-medium">{orgMembers.length}</span>
           </p>
         </div>
 
@@ -194,34 +196,34 @@ export const Teams = () => {
         {roles.map((r) => (
           <div key={r.name} className="glass-panel p-4 rounded-xl border border-slate-800 space-y-2">
             <div className="flex items-center justify-between">
-              <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${r.badge}`}>
+              <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${r.badge}`}>
                 {r.name}
               </span>
               <Shield className="w-3.5 h-3.5 text-slate-500" />
             </div>
-            <p className="text-xs text-slate-300">{r.desc}</p>
+            <p className="text-xs text-slate-300 leading-relaxed">{r.desc}</p>
           </div>
         ))}
       </div>
 
       {/* Teams Grid */}
       <div className="space-y-4">
-        <h2 className="text-sm font-semibold text-slate-300 uppercase tracking-wider font-mono flex items-center justify-between">
+        <h2 className="text-sm font-semibold text-slate-300 uppercase tracking-wider flex items-center justify-between">
           <span>Organization Teams ({teams.length})</span>
-          <span className="text-xs text-slate-500 font-normal">Manage team members and assignments</span>
+          <span className="text-xs text-slate-500 font-normal normal-case">Manage team members and responsibilities</span>
         </h2>
 
         {loading ? (
           <div className="py-16 text-center text-slate-500 flex flex-col items-center space-y-2">
             <Loader2 className="w-6 h-6 animate-spin text-brand-400" />
-            <span className="text-xs font-mono">Loading teams and membership roster...</span>
+            <span className="text-xs">Loading teams and members...</span>
           </div>
         ) : teams.length === 0 ? (
           <div className="glass-panel p-12 rounded-2xl border border-slate-800 text-center text-slate-500">
             <Users className="w-10 h-10 mx-auto mb-3 opacity-40 text-brand-400" />
-            <h3 className="text-sm font-semibold text-slate-300">No teams found</h3>
+            <h3 className="text-sm font-semibold text-slate-300">No Teams Created</h3>
             <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1">
-              Create a team (e.g. Backend Platform, Frontend Team, Core Engine) to organize developer tasks.
+              Create a team (e.g. Product Design, Engineering, Operations) to organize project members.
             </p>
           </div>
         ) : (
@@ -265,8 +267,8 @@ export const Teams = () => {
 
                     {/* Team Members List */}
                     <div className="pt-3 border-t border-slate-800/80 space-y-2">
-                      <div className="flex items-center justify-between text-xs font-mono text-slate-400">
-                        <span>Members ({members.length})</span>
+                      <div className="flex items-center justify-between text-xs text-slate-400">
+                        <span className="font-medium">Members ({members.length})</span>
                         <button
                           onClick={() => {
                             setActiveTeamForMember(team);
@@ -276,7 +278,7 @@ export const Teams = () => {
                           className="text-brand-400 hover:text-brand-300 text-[11px] font-semibold flex items-center space-x-1"
                         >
                           <UserPlus className="w-3 h-3" />
-                          <span>+ Assign</span>
+                          <span>Assign</span>
                         </button>
                       </div>
 
@@ -311,9 +313,9 @@ export const Teams = () => {
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-500 font-mono">
-                    <span>ID: {team.id.slice(0, 8)}...</span>
-                    <span className="text-emerald-400">Active</span>
+                  <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-500">
+                    <span>{members.length} {members.length === 1 ? 'Member' : 'Members'}</span>
+                    <span className="text-emerald-400 font-medium">Active</span>
                   </div>
                 </div>
               );
@@ -360,7 +362,7 @@ export const Teams = () => {
                   maxLength={100}
                   value={teamName}
                   onChange={(e) => setTeamName(e.target.value)}
-                  placeholder="e.g. Backend Platform"
+                  placeholder="e.g. Product & Operations"
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-slate-100 text-xs placeholder-slate-600 focus:outline-none focus:border-brand-500"
                 />
               </div>
@@ -374,7 +376,7 @@ export const Teams = () => {
                   maxLength={500}
                   value={teamDesc}
                   onChange={(e) => setTeamDesc(e.target.value)}
-                  placeholder="Responsibilities, microservice coverage, domain scope..."
+                  placeholder="Describe this team's responsibilities and focus areas..."
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-slate-100 text-xs placeholder-slate-600 focus:outline-none focus:border-brand-500"
                 />
               </div>
@@ -436,7 +438,7 @@ export const Teams = () => {
             <form onSubmit={handleAddMemberToTeam} className="mt-4 space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-1">
-                  Select Organization User
+                  Select Team Member
                 </label>
                 <select
                   required
@@ -444,7 +446,7 @@ export const Teams = () => {
                   onChange={(e) => setSelectedUserId(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-slate-100 text-xs focus:outline-none focus:border-brand-500"
                 >
-                  <option value="">-- Choose a workspace member --</option>
+                  <option value="">Choose a workspace member</option>
                   {orgMembers
                     .filter((m) => {
                       const alreadyInTeam = (activeTeamForMember.TeamMember || []).some(
@@ -454,12 +456,12 @@ export const Teams = () => {
                     })
                     .map((m) => (
                       <option key={m.userId} value={m.userId}>
-                        {m.user?.name || m.user?.email} ({m.role})
+                        {m.user?.name || m.user?.email} ({ROLE_LABELS[m.role] || m.role})
                       </option>
                     ))}
                 </select>
                 <p className="text-[10px] text-slate-500 mt-1">
-                  Only members not currently assigned to this team are shown.
+                  Showing workspace members not yet assigned to this team.
                 </p>
               </div>
 

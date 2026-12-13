@@ -1,14 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
 import {
-  MessageSquare,
   Sparkles,
   X,
   Send,
   Loader2,
   Bot,
   RotateCcw,
-  CheckCircle2,
-  ChevronDown,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useAuth } from '../context/AuthContext';
@@ -23,7 +20,7 @@ export const FloatingAiChatbot = () => {
     {
       id: 'welcome',
       sender: 'assistant',
-      text: `Hello ${user?.name?.split(' ')[0] || 'there'}! 👋 I am your FlowForge AI Assistant.\n\nAsk me anything about your project tasks, milestones, deliverables, or workspace documentation.`,
+      text: `Hello ${user?.name?.split(' ')[0] || 'there'}! I am your FlowForge AI Assistant.\n\nAsk me anything about your project tasks, milestones, deliverables, or workspace documentation.`,
       timestamp: 'Just now',
     },
   ]);
@@ -33,6 +30,7 @@ export const FloatingAiChatbot = () => {
 
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
+  const prevProjectIdRef = useRef(currentProject?.id);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -45,6 +43,26 @@ export const FloatingAiChatbot = () => {
     }
   }, [isOpen, messages, isProcessing]);
 
+  // Reset conversation history when switching projects
+  useEffect(() => {
+    if (
+      prevProjectIdRef.current &&
+      currentProject?.id &&
+      prevProjectIdRef.current !== currentProject.id
+    ) {
+      setHistory([]);
+      setMessages([
+        {
+          id: `switch_${Date.now()}`,
+          sender: 'assistant',
+          text: `Switched active project to "${currentProject.name}". How can I help you with this project?`,
+          timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        },
+      ]);
+    }
+    prevProjectIdRef.current = currentProject?.id;
+  }, [currentProject?.id, currentProject?.name]);
+
   const handleSend = async (e) => {
     if (e) e.preventDefault();
     const query = input.trim();
@@ -54,7 +72,7 @@ export const FloatingAiChatbot = () => {
       const errorMsg = {
         id: `err_${Date.now()}`,
         sender: 'assistant',
-        text: 'Please select an Organization and a Project from the top bar so I can assist you with your active project workspace.',
+        text: 'Please select a Workspace and a Project from the sidebar so I can assist you with your active project.',
         timestamp: 'Just now',
       };
       setMessages((prev) => [...prev, errorMsg]);
@@ -73,13 +91,18 @@ export const FloatingAiChatbot = () => {
     setIsProcessing(true);
 
     try {
+      const cleanHistory = history
+        .filter((h) => h && (h.role === 'user' || h.role === 'assistant') && typeof h.content === 'string' && h.content.trim())
+        .slice(-10);
+
       const payload = {
         message: query,
-        history: history.slice(-8),
+        history: cleanHistory,
       };
 
       const res = await aiApi.chat(currentOrg.id, currentProject.id, payload);
       const reply = res.data?.data?.reply || res.data?.reply || 'I processed your request, but received no text response.';
+      const updatedHistory = res.data?.data?.history;
 
       const botMessage = {
         id: `ast_${Date.now()}`,
@@ -90,23 +113,30 @@ export const FloatingAiChatbot = () => {
 
       setMessages((prev) => [...prev, botMessage]);
 
-      setHistory((prev) => [
-        ...prev,
-        { role: 'user', content: query },
-        { role: 'model', content: reply },
-      ]);
+      if (Array.isArray(updatedHistory)) {
+        setHistory(updatedHistory.slice(-12));
+      } else {
+        setHistory((prev) => [
+          ...prev,
+          { role: 'user', content: query },
+          { role: 'assistant', content: reply },
+        ].slice(-12));
+      }
     } catch (err) {
+      const status = err.response?.status;
+      const serverMsg = err.response?.data?.message || err.response?.data?.error;
       const errorReply =
-        err.response?.data?.message ||
-        err.response?.data?.error ||
-        'Sorry, I encountered an issue connecting to the AI service. Please try again.';
+        status && status >= 500
+          ? 'The AI assistant is temporarily unavailable. Please try again in a moment.'
+          : serverMsg || 'Sorry, I encountered an issue connecting to the AI assistant. Please try again.';
 
       setMessages((prev) => [
         ...prev,
         {
           id: `err_${Date.now()}`,
           sender: 'assistant',
-          text: `⚠️ ${errorReply}`,
+          text: errorReply,
+          isError: true,
           timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         },
       ]);
@@ -120,7 +150,7 @@ export const FloatingAiChatbot = () => {
       {
         id: `welcome_${Date.now()}`,
         sender: 'assistant',
-        text: `Chat cleared. How else can I help you with "${currentProject?.name || 'your workspace'}"?`,
+        text: `Conversation cleared. How else can I help you with "${currentProject?.name || 'your workspace'}"?`,
         timestamp: 'Just now',
       },
     ]);
@@ -148,7 +178,7 @@ export const FloatingAiChatbot = () => {
               <div>
                 <h3 className="text-xs font-bold text-white flex items-center space-x-1.5">
                   <span>FlowForge Assistant</span>
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                 </h3>
                 <p className="text-[10px] text-slate-400 font-medium truncate max-w-[180px]">
                   {currentProject?.name ? `Project: ${currentProject.name}` : 'Workspace Assistant'}
@@ -174,13 +204,13 @@ export const FloatingAiChatbot = () => {
             </div>
           </div>
 
-          {/* Quick Suggestions (if only 1 welcome message) */}
+          {/* Quick Suggestions */}
           {messages.length === 1 && (
             <div className="px-4 py-2 bg-slate-900/40 border-b border-slate-800/60 flex flex-wrap gap-1.5">
               {[
                 'Summarize active tasks',
                 'What is our project status?',
-                'Draft a new milestone',
+                'What milestones are upcoming?',
               ].map((prompt, idx) => (
                 <button
                   key={idx}
@@ -211,12 +241,14 @@ export const FloatingAiChatbot = () => {
                     className={`max-w-[80%] rounded-2xl px-3.5 py-2.5 shadow-sm text-xs leading-relaxed whitespace-pre-wrap ${
                       isMe
                         ? 'bg-gradient-to-r from-brand-600 to-indigo-600 text-white rounded-br-sm'
+                        : m.isError
+                        ? 'bg-rose-950/40 border border-rose-500/30 text-rose-200 rounded-bl-sm'
                         : 'bg-slate-900 border border-slate-800 text-slate-200 rounded-bl-sm'
                     }`}
                   >
                     {m.text}
                     <div
-                      className={`text-[9px] mt-1 text-right font-mono ${
+                      className={`text-[9px] mt-1 text-right ${
                         isMe ? 'text-brand-200/70' : 'text-slate-500'
                       }`}
                     >
@@ -232,7 +264,7 @@ export const FloatingAiChatbot = () => {
                 <div className="w-6 h-6 rounded-lg bg-brand-500/10 text-brand-400 flex items-center justify-center shrink-0 border border-brand-500/20">
                   <Bot className="w-3.5 h-3.5" />
                 </div>
-                <div className="bg-slate-900 border border-slate-800 px-3.5 py-2 rounded-2xl rounded-bl-sm flex items-center space-x-1.5 text-slate-400 text-xs font-mono">
+                <div className="bg-slate-900 border border-slate-800 px-3.5 py-2 rounded-2xl rounded-bl-sm flex items-center space-x-1.5 text-slate-400 text-xs">
                   <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-400" />
                   <span>Thinking...</span>
                 </div>
@@ -277,7 +309,7 @@ export const FloatingAiChatbot = () => {
           <X className="w-6 h-6 transition-transform group-hover:rotate-90 duration-200" />
         ) : (
           <>
-            <Sparkles className="w-6 h-6 animate-pulse" />
+            <Sparkles className="w-6 h-6" />
             <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-emerald-400 border-2 border-[#090d16]" />
           </>
         )}

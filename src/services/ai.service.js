@@ -4,37 +4,72 @@ import { GoogleGenerativeAI } from "@google/generative-ai";
 import { projectAITools } from "../ai/tools/definitions.js";
 import { executeTool } from "../ai/tools/executors.js";
 import { findRelevantDocuments } from "../ai/retrieval/semantic.retrieval.js";
+import logger from "../config/logger.js";
 
-const CANDIDATE_MODELS = [
-    process.env.GEMINI_MODEL,
-    "gemini-2.0-flash",
-    "gemini-2.5-flash",
-    "gemini-1.5-flash-8b",
-    "gemini-pro"
-].filter(Boolean);
+const CANDIDATE_MODELS = Array.from(
+    new Set(
+        [
+            process.env.GEMINI_MODEL,
+            "gemini-3.8-flash",
+            "gemini-flash-latest",
+            "gemini-3.5-flash",
+            "gemini-3.5-flash-lite",
+        ].filter(Boolean)
+    )
+);
+
+const sanitizeHistory = (history = []) => {
+    const mapped = history
+        .filter((item) => item && typeof item.content === "string" && item.content.trim().length > 0)
+        .map((item) => ({
+            role: item.role === "assistant" ? "model" : "user",
+            parts: [{ text: item.content }],
+        }));
+
+    // Ensure strict user -> model alternation starting with user
+    const clean = [];
+    for (const entry of mapped) {
+        if (clean.length === 0 && entry.role !== "user") continue;
+        if (clean.length > 0 && clean[clean.length - 1].role === entry.role) {
+            clean[clean.length - 1] = entry;
+        } else {
+            clean.push(entry);
+        }
+    }
+
+    // History passed to startChat before sendMessage must end with a model turn (or be empty)
+    if (clean.length > 0 && clean[clean.length - 1].role === "user") {
+        clean.pop();
+    }
+
+    return clean;
+};
 
 export const chatWithProjectAIService = async ({ message, history = [], projectId, organizationId }) => {
+    if (!process.env.GEMINI_API_KEY) {
+        const err = new Error("AI assistant is not configured (missing GEMINI_API_KEY).");
+        err.statusCode = 503;
+        throw err;
+    }
+
     // 1. Fetch live database context
     const projectContext = await getProjectContext(projectId, organizationId);
-    const relevantDocs = await findRelevantDocuments(message, projectId, 2);
+    const relevantDocs = await findRelevantDocuments(message, projectId, 3);
 
     let docContext = "";
     if (relevantDocs.length > 0) {
-        docContext = "\n RELEVANT ARCHITECTURE & KNOWLEDGE BASE DOCS \n";
+        docContext = "\n=== RELEVANT KNOWLEDGE BASE DOCS ===\n";
         relevantDocs.forEach((doc, idx) => {
-            docContext += `[Doc ${idx + 1}:${doc.title}(${doc.category})]\n${doc.content}\n\n`;
+            docContext += `[Doc ${idx + 1}: ${doc.title} (${doc.category})]\n${doc.content}\n\n`;
         });
     }
     const systemPrompt = buildSystemPrompt(projectContext + docContext);
 
     // 2. Initialize Gemini
-    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
+    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
 
-    // 3. Format previous conversation history
-    const formattedHistory = history.map(item => ({
-        role: item.role === "assistant" ? "model" : "user",
-        parts: [{ text: item.content }]
-    }));
+    // 3. Format & sanitize previous conversation history
+    const formattedHistory = sanitizeHistory(history);
 
     let lastError = null;
     let response = null;
@@ -44,69 +79,75 @@ export const chatWithProjectAIService = async ({ message, history = [], projectI
         try {
             const modelWithTools = genAI.getGenerativeModel({
                 model: modelName,
+                systemInstruction: systemPrompt,
                 tools: projectAITools,
                 generationConfig: {
                     temperature: 0.2,
-                    maxOutputTokens: 1000
-                }
+                    maxOutputTokens: 1000,
+                },
             });
 
             const chat = modelWithTools.startChat({
-                history: [
-                    {
-                        role: "user",
-                        parts: [{ text: systemPrompt }]
-                    },
-                    {
-                        role: "model",
-                        parts: [{ text: "Understood. I am FlowForge AI, ready to assist and manage project records with available tools." }]
-                    },
-                    ...formattedHistory
-                ]
+                history: formattedHistory,
             });
 
             let result = await chat.sendMessage(message);
             response = await result.response;
 
-            const functionCalls = response.functionCalls();
+            // Handle multi-step or batched tool calls safely
+            let iterations = 0;
+            while (iterations < 4) {
+                const functionCalls = typeof response.functionCalls === "function" ? response.functionCalls() : null;
+                if (!functionCalls || functionCalls.length === 0) break;
 
-            if (functionCalls && functionCalls.length > 0) {
-                const call = functionCalls[0];
-                const toolName = call.name;
-                const toolArgs = call.args;
+                const functionResponses = [];
+                for (const call of functionCalls) {
+                    const toolResult = await executeTool(call.name, call.args || {}, {
+                        projectId,
+                        organizationId,
+                    });
+                    functionResponses.push({
+                        functionResponse: {
+                            name: call.name,
+                            response: toolResult,
+                        },
+                    });
+                }
 
-                // Execute the tool in our backend
-                const toolResult = await executeTool(toolName, toolArgs, { projectId, organizationId });
-
-                // Feed the execution result back to Gemini so it summarizes the action for the user
-                result = await chat.sendMessage([
-                    {
-                        text: `[System Observation]: Tool '${toolName}' executed with result: ${JSON.stringify(toolResult)}. Formulate a clear confirmation message for the user.`
-                    }
-                ]);
+                result = await chat.sendMessage(functionResponses);
                 response = await result.response;
+                iterations += 1;
             }
 
             lastError = null;
-            break; // Success!
+            break;
         } catch (err) {
-            console.warn(`[AI Service] Model '${modelName}' failed (${err.message}). Trying next fallback...`);
+            logger.warn(`[AI Service] Model '${modelName}' failed (${err.message}). Trying next fallback...`);
             lastError = err;
         }
     }
 
     if (lastError || !response) {
-        throw lastError || new Error("Failed to receive response from Gemini models.");
+        throw lastError || new Error("Failed to receive response from AI models.");
     }
 
-    const replyText = response.text();
+    let replyText = "";
+    try {
+        replyText = response.text();
+    } catch {
+        replyText = "";
+    }
+
+    if (!replyText || !replyText.trim()) {
+        replyText = "I completed your request, though no additional summary text was generated.";
+    }
 
     return {
         reply: replyText,
         history: [
             ...history,
             { role: "user", content: message },
-            { role: "assistant", content: replyText }
-        ]
+            { role: "assistant", content: replyText },
+        ],
     };
 };

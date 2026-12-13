@@ -9,8 +9,6 @@ import {
   Loader2,
   Check,
   X,
-  Clock,
-  CheckCircle2,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { milestoneApi } from '../api/client';
@@ -104,7 +102,7 @@ export const Milestones = () => {
       await milestoneApi.delete(currentOrg.id, currentProject.id, milestoneId);
       setMilestones((prev) => prev.filter((m) => m.id !== milestoneId));
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to delete milestone.');
+      setError(err.response?.data?.message || 'Failed to delete milestone.');
     }
   };
 
@@ -112,14 +110,11 @@ export const Milestones = () => {
     <div className="space-y-6 animate-in fade-in duration-300">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight flex items-center space-x-2">
-            <span>Milestones & Release Roadmap</span>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-brand-500/20 text-brand-300 border border-brand-500/30 font-mono">
-              Live API
-            </span>
+          <h1 className="text-2xl font-bold text-white tracking-tight">
+            Milestones &amp; Roadmap
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Sprint deliverables and target milestones for <span className="text-brand-300 font-semibold">{currentProject?.name || 'current project'}</span>.
+            Track key deliverables, project phases, and target completion dates for <span className="text-brand-300 font-semibold">{currentProject?.name || 'your project'}</span>.
           </p>
         </div>
 
@@ -136,14 +131,14 @@ export const Milestones = () => {
       {loading ? (
         <div className="py-20 text-center text-slate-500 flex flex-col items-center space-y-2">
           <Loader2 className="w-6 h-6 animate-spin text-brand-400" />
-          <span className="text-xs font-mono">Loading milestones...</span>
+          <span className="text-xs">Loading milestones...</span>
         </div>
       ) : milestones.length === 0 ? (
         <div className="glass-panel p-12 rounded-2xl border border-slate-800 text-center text-slate-500">
           <MilestoneIcon className="w-10 h-10 mx-auto mb-3 opacity-40 text-brand-400" />
-          <h3 className="text-sm font-semibold text-slate-300">No Milestones Found</h3>
+          <h3 className="text-sm font-semibold text-slate-300">No Milestones Yet</h3>
           <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1">
-            Create sprint milestones (e.g. v1.0 Launch, Beta Release, Auth Migration) with due dates.
+            Create project milestones (e.g. Q1 Product Launch, Client Onboarding, Security Review) with target due dates.
           </p>
         </div>
       ) : (
@@ -180,14 +175,14 @@ export const Milestones = () => {
                 </p>
               </div>
 
-              <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400 font-mono">
-                <span className="flex items-center space-x-1">
+              <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+                <span className="flex items-center space-x-1.5">
                   <Calendar className="w-3.5 h-3.5 text-brand-400" />
                   <span>
-                    {m.dueDate ? new Date(m.dueDate).toLocaleDateString() : 'No due date'}
+                    {m.dueDate ? new Date(m.dueDate).toLocaleDateString() : 'No target date'}
                   </span>
                 </span>
-                <span className="text-emerald-400">In Progress</span>
+                <span className="text-emerald-400 font-medium">Active</span>
               </div>
             </div>
           ))}
@@ -228,7 +223,7 @@ export const Milestones = () => {
                   maxLength={200}
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. v1.0 Production Release"
+                  placeholder="e.g. Q1 Product Launch"
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-slate-100 text-xs focus:outline-none focus:border-brand-500"
                 />
               </div>
@@ -241,7 +236,7 @@ export const Milestones = () => {
                   type="date"
                   value={dueDate}
                   onChange={(e) => setDueDate(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-slate-100 text-xs focus:outline-none focus:border-brand-500 font-mono"
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-slate-100 text-xs focus:outline-none focus:border-brand-500"
                 />
               </div>
 
@@ -254,7 +249,7 @@ export const Milestones = () => {
                   maxLength={2000}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Release objectives, deliverables, criteria..."
+                  placeholder="Key objectives, deliverables, and success criteria..."
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-slate-100 text-xs focus:outline-none focus:border-brand-500"
                 />
               </div>

@@ -3,114 +3,128 @@ import {
   Rocket,
   CheckCircle2,
   Clock,
-  AlertTriangle,
   Play,
   RotateCcw,
-  Terminal,
-  ExternalLink,
-  ChevronDown,
-  Server,
   Layers,
   ShieldCheck,
-  Check,
   X,
-  FileCode,
   Globe,
+  Check,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+
+const ENV_LABELS = {
+  ALL: 'All Environments',
+  PRODUCTION: 'Production',
+  STAGING: 'Staging',
+  PREVIEW: 'Preview',
+};
 
 export const Deployments = () => {
   const { currentProject } = useWorkspace();
 
   const [activeEnv, setActiveEnv] = useState('ALL');
-  const [selectedDeployment, setSelectedDeployment] = useState(null);
-  const [isBuilding, setIsBuilding] = useState(false);
+  const [selectedRelease, setSelectedRelease] = useState(null);
+  const [isPublishing, setIsPublishing] = useState(false);
+  const [bannerMessage, setBannerMessage] = useState(null);
 
-  const [deployments, setDeployments] = useState([
+  const [releases, setReleases] = useState([
     {
-      id: 'dep_prod_9482',
+      id: 'rel_prod_9482',
+      version: 'v1.4.2',
       environment: 'Production',
       branch: 'main',
-      commit: '7b2a41d',
-      message: 'feat: add BullMQ worker for webhook queue handling',
-      status: 'SUCCESS',
+      summary: 'Improved team notification delivery and activity reliability',
+      status: 'PUBLISHED',
       time: '12m ago',
       duration: '42s',
-      url: 'https://flowforge.internal',
-      author: 'alex-mercer',
-      logs: `[2026-10-11T06:10:01Z] [Docker] Building container flowforge_api:latest
-[2026-10-11T06:10:08Z] [Prisma] Running prisma migrate deploy... Done (0 migrations applied)
-[2026-10-11T06:10:14Z] [Node] Starting Express HTTP server on port 5000...
-[2026-10-11T06:10:18Z] [Redis] Connected to Redis cluster at 127.0.0.1:6379
-[2026-10-11T06:10:22Z] [BullMQ] Workers initialized for emailQueue and webhookQueue
-[2026-10-11T06:10:35Z] [HealthCheck] GET /health responded with 200 OK
-[2026-10-11T06:10:42Z] [Success] Container healthy. Deployed to production cluster.`,
+      url: 'https://app.flowforge.io',
+      author: 'Alex Mercer',
+      notes: [
+        'Release package verified and signed',
+        'Automated quality & security checks passed',
+        'Zero-downtime rollout completed across primary region',
+        'Post-release availability checks healthy',
+      ],
     },
     {
-      id: 'dep_stag_1029',
+      id: 'rel_stag_1029',
+      version: 'v1.4.3-rc1',
       environment: 'Staging',
-      branch: 'frontend-feat',
-      commit: '9c4f12e',
-      message: 'feat: initialize FlowForge React frontend shell',
-      status: 'BUILDING',
+      branch: 'release/q4-updates',
+      summary: 'Updated workspace dashboard and executive insights layout',
+      status: 'IN_PROGRESS',
       time: 'Just now',
       duration: '18s',
-      url: 'https://staging.flowforge.internal',
-      author: 'dev-team',
-      logs: `[2026-10-11T06:18:12Z] [Vite] Building for production...
-[2026-10-11T06:18:18Z] [Vite] Transforming 1693 modules...
-[2026-10-11T06:18:24Z] [Vite] Rendering chunks...
-[2026-10-11T06:18:30Z] [Vite] Computing gzip size...`,
+      url: 'https://staging.flowforge.io',
+      author: 'Product Team',
+      notes: [
+        'Preparing release bundle for staging review',
+        'Running automated regression suite...',
+        'Verifying environment configuration...',
+      ],
     },
     {
-      id: 'dep_prev_3321',
+      id: 'rel_prev_3321',
+      version: 'Preview #12',
       environment: 'Preview',
-      branch: 'fix/auth-cookie',
-      commit: '3a18ef0',
-      message: 'fix: align sameSite lax cookie options',
-      status: 'SUCCESS',
+      branch: 'feature/onboarding-flow',
+      summary: 'Refined organization onboarding and team role permissions',
+      status: 'PUBLISHED',
       time: '2h ago',
       duration: '35s',
-      url: 'https://pr-12.preview.flowforge.internal',
-      author: 'samu5656',
-      logs: `[2026-10-11T04:20:01Z] [Preview] Spinning up ephemeral container
-[2026-10-11T04:20:15Z] [Test] Supertest API tests passed (14/14 suites)
-[2026-10-11T04:20:35Z] [Preview] Ready at https://pr-12.preview.flowforge.internal`,
+      url: 'https://preview-12.flowforge.io',
+      author: 'Samira Patel',
+      notes: [
+        'Created isolated preview environment for stakeholder review',
+        'All integration checks passed (14/14)',
+        'Preview link ready for internal testing',
+      ],
     },
   ]);
 
-  const handleTriggerBuild = () => {
-    setIsBuilding(true);
+  const handlePublishRelease = () => {
+    setIsPublishing(true);
+    setBannerMessage(null);
     setTimeout(() => {
-      const newDep = {
-        id: `dep_prod_${Math.random().toString(16).substring(2, 6)}`,
+      const nextNum = releases.length + 1;
+      const newRelease = {
+        id: `rel_stag_${Date.now().toString(36)}`,
+        version: `v1.4.${nextNum}`,
         environment: 'Staging',
-        branch: 'frontend-feat',
-        commit: 'a1b2c3d',
-        message: 'ci: manual trigger from FlowForge dashboard',
-        status: 'SUCCESS',
+        branch: 'release/q4-updates',
+        summary: 'Scheduled workspace release from dashboard',
+        status: 'PUBLISHED',
         time: 'Just now',
         duration: '22s',
-        url: 'https://staging.flowforge.internal',
-        author: 'developer',
-        logs: `[Build Trigger] Manual pipeline dispatched
-[Docker] Verified Dockerfile multi-stage build
-[Health] All microservices responded healthy (200 OK)
-[Success] Deployment published successfully!`,
+        url: 'https://staging.flowforge.io',
+        author: 'Workspace Admin',
+        notes: [
+          'Release triggered manually by workspace administrator',
+          'Automated verification checks passed',
+          'Published cleanly to Staging environment',
+        ],
       };
-      setDeployments((prev) => [newDep, ...prev]);
-      setIsBuilding(false);
-    }, 1200);
+      setReleases((prev) => [newRelease, ...prev]);
+      setIsPublishing(false);
+      setBannerMessage({
+        type: 'success',
+        text: `Release ${newRelease.version} has been published to Staging.`,
+      });
+    }, 1000);
   };
 
-  const handleRollback = (dep) => {
-    if (!window.confirm(`Initiate rollback to commit ${dep.commit}?`)) return;
-    alert(`Rollback signal dispatched to Nginx reverse proxy for environment ${dep.environment}.`);
+  const handleRollback = (release) => {
+    if (!window.confirm(`Restore ${release.environment} to ${release.version}?`)) return;
+    setBannerMessage({
+      type: 'success',
+      text: `Rollback to ${release.version} initiated for ${release.environment}.`,
+    });
   };
 
-  const filteredDeployments = deployments.filter((d) => {
+  const filteredReleases = releases.filter((r) => {
     if (activeEnv === 'ALL') return true;
-    return d.environment.toUpperCase() === activeEnv;
+    return r.environment.toUpperCase() === activeEnv;
   });
 
   return (
@@ -118,75 +132,84 @@ export const Deployments = () => {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight flex items-center space-x-2">
-            <span>Deployment Visibility & CI/CD Pipelines</span>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-mono">
-              Roadmap Feature
-            </span>
+          <h1 className="text-2xl font-bold text-white tracking-tight">
+            Release Management
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Real-time multi-environment tracking across Production, Staging, and Preview branches for <span className="text-emerald-300 font-semibold">{currentProject?.name || 'FlowForge'}</span>.
+            Monitor release history, active environments, and rollouts for <span className="text-emerald-300 font-semibold">{currentProject?.name || 'your project'}</span>.
           </p>
         </div>
 
         <button
-          onClick={handleTriggerBuild}
-          disabled={isBuilding}
+          onClick={handlePublishRelease}
+          disabled={isPublishing}
           className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-md shadow-emerald-500/20 flex items-center space-x-2 transition-all disabled:opacity-50"
         >
-          {isBuilding ? (
+          {isPublishing ? (
             <Clock className="w-4 h-4 animate-spin" />
           ) : (
             <Play className="w-4 h-4" />
           )}
-          <span>{isBuilding ? 'Building Pipeline...' : 'Trigger Manual Build'}</span>
+          <span>{isPublishing ? 'Publishing Release...' : 'Publish New Release'}</span>
         </button>
       </div>
 
-      {/* Environments status cards */}
+      {bannerMessage && (
+        <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs flex items-center justify-between">
+          <div className="flex items-center space-x-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{bannerMessage.text}</span>
+          </div>
+          <button onClick={() => setBannerMessage(null)} className="p-0.5 hover:text-white">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Environment Status Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="glass-panel p-5 rounded-2xl border border-slate-800 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-400 uppercase font-mono flex items-center space-x-1.5">
+            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider flex items-center space-x-1.5">
               <Globe className="w-3.5 h-3.5 text-emerald-400" />
               <span>Production</span>
             </span>
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shadow-sm shadow-emerald-400" />
+            <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-sm shadow-emerald-400" />
           </div>
-          <p className="text-base font-bold text-white">v1.0.4 Deployed</p>
-          <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono pt-1">
-            <span>branch: main</span>
-            <span className="text-emerald-400">99.98% Uptime</span>
+          <p className="text-base font-bold text-white">v1.4.2 Live</p>
+          <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
+            <span>Primary Release</span>
+            <span className="text-emerald-400 font-medium">99.98% Uptime</span>
           </div>
         </div>
 
         <div className="glass-panel p-5 rounded-2xl border border-slate-800 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-400 uppercase font-mono flex items-center space-x-1.5">
+            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider flex items-center space-x-1.5">
               <Layers className="w-3.5 h-3.5 text-blue-400" />
               <span>Staging</span>
             </span>
-            <span className="w-2 h-2 rounded-full bg-blue-400 animate-pulse shadow-sm shadow-blue-400" />
+            <span className="w-2 h-2 rounded-full bg-blue-400 shadow-sm shadow-blue-400" />
           </div>
-          <p className="text-base font-bold text-white">frontend-feat Active</p>
-          <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono pt-1">
-            <span>branch: frontend-feat</span>
-            <span className="text-blue-400">CI Tests Passing</span>
+          <p className="text-base font-bold text-white">Pre-Release Active</p>
+          <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
+            <span>Quality Assurance</span>
+            <span className="text-blue-400 font-medium">All Checks Passing</span>
           </div>
         </div>
 
         <div className="glass-panel p-5 rounded-2xl border border-slate-800 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-400 uppercase font-mono flex items-center space-x-1.5">
-              <Server className="w-3.5 h-3.5 text-purple-400" />
-              <span>Docker Compose</span>
+            <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider flex items-center space-x-1.5">
+              <ShieldCheck className="w-3.5 h-3.5 text-purple-400" />
+              <span>Review Previews</span>
             </span>
             <span className="w-2 h-2 rounded-full bg-purple-400" />
           </div>
-          <p className="text-base font-bold text-white">4 Containers Up</p>
-          <div className="flex items-center justify-between text-[11px] text-slate-400 font-mono pt-1">
-            <span>api, redis, worker, pg</span>
-            <span className="text-purple-300">Port 5000</span>
+          <p className="text-base font-bold text-white">Ready for Review</p>
+          <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
+            <span>Stakeholder Sandbox</span>
+            <span className="text-purple-300 font-medium">Healthy</span>
           </div>
         </div>
       </div>
@@ -197,93 +220,93 @@ export const Deployments = () => {
           <button
             key={env}
             onClick={() => setActiveEnv(env)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-mono transition-colors ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
               activeEnv === env
                 ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold'
                 : 'text-slate-400 hover:text-slate-200'
             }`}
           >
-            {env}
+            {ENV_LABELS[env]}
           </button>
         ))}
       </div>
 
-      {/* Deployments History Table */}
+      {/* Releases History Table */}
       <div className="glass-panel rounded-2xl border border-slate-800 overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
-          <h2 className="text-xs font-bold text-slate-300 uppercase tracking-wider font-mono">
-            Pipeline Deployments
+          <h2 className="text-xs font-bold text-slate-300 uppercase tracking-wider">
+            Release History
           </h2>
-          <span className="text-[11px] font-mono text-slate-500">
-            Click row to view container build logs
+          <span className="text-[11px] text-slate-500">
+            Select a release to view verification details
           </span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-900/60 text-slate-400 border-b border-slate-800 font-mono text-[11px]">
+            <thead className="bg-slate-900/60 text-slate-400 border-b border-slate-800 text-[11px] uppercase tracking-wider">
               <tr>
                 <th className="py-3 px-6">Environment</th>
-                <th className="py-3 px-6">Commit & Message</th>
-                <th className="py-3 px-6">Author</th>
+                <th className="py-3 px-6">Version &amp; Summary</th>
+                <th className="py-3 px-6">Published By</th>
                 <th className="py-3 px-6">Status</th>
                 <th className="py-3 px-6">Duration</th>
-                <th className="py-3 px-6">Deployed</th>
+                <th className="py-3 px-6">Time</th>
                 <th className="py-3 px-6 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800/60 text-slate-300 font-sans">
-              {filteredDeployments.map((d) => (
+            <tbody className="divide-y divide-slate-800/60 text-slate-300">
+              {filteredReleases.map((r) => (
                 <tr
-                  key={d.id}
-                  onClick={() => setSelectedDeployment(d)}
+                  key={r.id}
+                  onClick={() => setSelectedRelease(r)}
                   className="hover:bg-slate-800/30 transition-colors cursor-pointer"
                 >
                   <td className="py-3.5 px-6 font-semibold text-white">
                     <span className="flex items-center space-x-2">
                       <span
                         className={`w-1.5 h-1.5 rounded-full ${
-                          d.environment === 'Production'
+                          r.environment === 'Production'
                             ? 'bg-emerald-400'
-                            : d.environment === 'Staging'
+                            : r.environment === 'Staging'
                             ? 'bg-blue-400'
                             : 'bg-purple-400'
                         }`}
                       />
-                      <span>{d.environment}</span>
+                      <span>{r.environment}</span>
                     </span>
                   </td>
                   <td className="py-3.5 px-6">
                     <div className="flex items-center space-x-2">
-                      <span className="font-mono text-brand-300 text-[11px] bg-brand-500/10 px-1.5 py-0.5 rounded border border-brand-500/20">
-                        {d.commit}
+                      <span className="text-brand-300 font-semibold text-[11px] bg-brand-500/10 px-2 py-0.5 rounded border border-brand-500/20 shrink-0">
+                        {r.version}
                       </span>
-                      <span className="truncate max-w-xs">{d.message}</span>
+                      <span className="truncate max-w-xs">{r.summary}</span>
                     </div>
                   </td>
-                  <td className="py-3.5 px-6 font-mono text-slate-400">{d.author}</td>
+                  <td className="py-3.5 px-6 text-slate-300">{r.author}</td>
                   <td className="py-3.5 px-6">
                     <span
-                      className={`inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-mono border ${
-                        d.status === 'SUCCESS'
+                      className={`inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[10px] font-medium border ${
+                        r.status === 'PUBLISHED'
                           ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
                           : 'bg-blue-500/10 text-blue-400 border-blue-500/30'
                       }`}
                     >
-                      {d.status === 'SUCCESS' ? (
+                      {r.status === 'PUBLISHED' ? (
                         <CheckCircle2 className="w-3 h-3 mr-1" />
                       ) : (
                         <Clock className="w-3 h-3 mr-1 animate-spin" />
                       )}
-                      <span>{d.status}</span>
+                      <span>{r.status === 'PUBLISHED' ? 'Published' : 'In Progress'}</span>
                     </span>
                   </td>
-                  <td className="py-3.5 px-6 font-mono text-slate-400">{d.duration}</td>
-                  <td className="py-3.5 px-6 text-slate-400 font-mono text-[11px]">{d.time}</td>
+                  <td className="py-3.5 px-6 text-slate-400 tabular-nums">{r.duration}</td>
+                  <td className="py-3.5 px-6 text-slate-400 text-[11px]">{r.time}</td>
                   <td className="py-3.5 px-6 text-right" onClick={(e) => e.stopPropagation()}>
                     <button
-                      onClick={() => handleRollback(d)}
-                      title="Rollback to this revision"
+                      onClick={() => handleRollback(r)}
+                      title="Restore this release"
                       className="text-xs text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition-colors"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
@@ -296,36 +319,54 @@ export const Deployments = () => {
         </div>
       </div>
 
-      {/* Build Logs Drawer Modal */}
-      {selectedDeployment && (
+      {/* Release Details Modal */}
+      {selectedRelease && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="w-full max-w-2xl glass-panel rounded-2xl border border-slate-800 shadow-2xl p-6 animate-in zoom-in-95 duration-150">
+          <div className="w-full max-w-lg glass-panel rounded-2xl border border-slate-800 shadow-2xl p-6 animate-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between pb-4 border-b border-slate-800">
               <div className="flex items-center space-x-2">
-                <Terminal className="w-4 h-4 text-emerald-400" />
+                <Rocket className="w-4 h-4 text-emerald-400" />
                 <h3 className="text-sm font-bold text-white">
-                  Build Logs — {selectedDeployment.environment} ({selectedDeployment.commit})
+                  Release Summary — {selectedRelease.environment} ({selectedRelease.version})
                 </h3>
               </div>
               <button
-                onClick={() => setSelectedDeployment(null)}
+                onClick={() => setSelectedRelease(null)}
                 className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="mt-4 p-4 rounded-xl bg-slate-950 border border-slate-800/80 font-mono text-xs text-emerald-400 whitespace-pre-wrap leading-relaxed max-h-80 overflow-y-auto">
-              {selectedDeployment.logs}
+            <div className="mt-4 space-y-4">
+              <div className="p-3.5 rounded-xl bg-slate-950/80 border border-slate-800 text-xs space-y-1">
+                <p className="text-slate-400">Summary</p>
+                <p className="text-slate-100 font-medium">{selectedRelease.summary}</p>
+              </div>
+
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-slate-300">Verification Checklist</p>
+                <div className="space-y-2">
+                  {selectedRelease.notes.map((step, index) => (
+                    <div
+                      key={index}
+                      className="p-2.5 rounded-xl bg-slate-900/70 border border-slate-800/80 text-xs text-slate-200 flex items-center space-x-2.5"
+                    >
+                      <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <span>{step}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
 
-            <div className="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400 font-mono">
-              <span>Domain: {selectedDeployment.url}</span>
+            <div className="mt-5 pt-3 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
+              <span>Published by {selectedRelease.author}</span>
               <button
-                onClick={() => setSelectedDeployment(null)}
+                onClick={() => setSelectedRelease(null)}
                 className="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white transition-colors"
               >
-                Close Logs
+                Close
               </button>
             </div>
           </div>

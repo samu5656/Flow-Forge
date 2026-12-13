@@ -15,14 +15,14 @@ export const Labels = () => {
   const [editingLabel, setEditingLabel] = useState(null);
 
   const presetColors = [
-    '#8b5cf6', // Violet
-    '#3b82f6', // Blue
-    '#10b981', // Emerald
-    '#f59e0b', // Amber
-    '#ef4444', // Red
-    '#ec4899', // Pink
-    '#06b6d4', // Cyan
-    '#64748b', // Slate
+    '#8b5cf6',
+    '#3b82f6',
+    '#10b981',
+    '#f59e0b',
+    '#ef4444',
+    '#ec4899',
+    '#06b6d4',
+    '#64748b',
   ];
 
   const fetchLabels = async () => {
@@ -100,7 +100,7 @@ export const Labels = () => {
       await labelApi.delete(currentOrg.id, currentProject.id, labelId);
       setLabels((prev) => prev.filter((l) => l.id !== labelId));
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to delete label.');
+      setError(err.response?.data?.message || 'Failed to delete label.');
     }
   };
 
@@ -108,14 +108,11 @@ export const Labels = () => {
     <div className="space-y-6 animate-in fade-in duration-300">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight flex items-center space-x-2">
-            <span>Project Labels & Tags</span>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-brand-500/20 text-brand-300 border border-brand-500/30 font-mono">
-              Live API
-            </span>
+          <h1 className="text-2xl font-bold text-white tracking-tight">
+            Labels &amp; Categories
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Categorize issues and tasks for <span className="text-brand-300 font-semibold">{currentProject?.name || 'current project'}</span>.
+            Organize and classify tasks across <span className="text-brand-300 font-semibold">{currentProject?.name || 'your project'}</span>.
           </p>
         </div>
 
@@ -132,14 +129,14 @@ export const Labels = () => {
       {loading ? (
         <div className="py-20 text-center text-slate-500 flex flex-col items-center space-y-2">
           <Loader2 className="w-6 h-6 animate-spin text-brand-400" />
-          <span className="text-xs font-mono">Loading labels...</span>
+          <span className="text-xs">Loading labels...</span>
         </div>
       ) : labels.length === 0 ? (
         <div className="glass-panel p-12 rounded-2xl border border-slate-800 text-center text-slate-500">
           <Tag className="w-10 h-10 mx-auto mb-3 opacity-40 text-brand-400" />
           <h3 className="text-sm font-semibold text-slate-300">No Labels Created</h3>
           <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1">
-            Create classification tags (e.g. bug, feature, security, documentation) with custom colors.
+            Create classification tags (e.g. Urgent, Design, Operations, Review) with custom colors.
           </p>
         </div>
       ) : (
@@ -211,14 +208,14 @@ export const Labels = () => {
                   maxLength={50}
                   value={labelName}
                   onChange={(e) => setLabelName(e.target.value)}
-                  placeholder="e.g. backend, bug, ui"
+                  placeholder="e.g. Urgent, Design, Operations"
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-slate-100 text-xs focus:outline-none focus:border-brand-500"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-300 mb-2">
-                  Color Tag ({labelColor})
+                  Color
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {presetColors.map((c) => (

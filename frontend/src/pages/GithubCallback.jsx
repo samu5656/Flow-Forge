@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { CheckCircle2, AlertCircle, Loader2, ArrowRight } from 'lucide-react';
 import axios from 'axios';
 import { API_BASE } from '../api/client';
 
 export const GithubCallback = () => {
   const [searchParams] = useSearchParams();
-  const [status, setStatus] = useState('processing'); // 'processing' | 'success' | 'error'
-  const [message, setMessage] = useState('Authenticating with GitHub OAuth...');
+  const [status, setStatus] = useState('processing');
+  const [message, setMessage] = useState('Connecting your GitHub account...');
   const [account, setAccount] = useState(null);
 
   useEffect(() => {
@@ -17,7 +17,7 @@ export const GithubCallback = () => {
 
       if (!code || !state) {
         setStatus('error');
-        setMessage('Missing code or state parameters from GitHub OAuth callback.');
+        setMessage('Unable to complete GitHub connection. Please try again from the GitHub Integration page.');
         return;
       }
 
@@ -29,19 +29,19 @@ export const GithubCallback = () => {
 
         if (res.data?.success) {
           setStatus('success');
-          setMessage(res.data?.message || 'GitHub connected successfully!');
+          setMessage(res.data?.message || 'GitHub account connected successfully.');
           setAccount(res.data?.data);
         } else {
           setStatus('error');
-          setMessage(res.data?.message || 'GitHub OAuth failed.');
+          setMessage(res.data?.message || 'GitHub connection failed.');
         }
       } catch (err) {
-        console.error('OAuth callback error:', err);
+        console.error('GitHub callback error:', err);
         setStatus('error');
         setMessage(
           err.response?.data?.message ||
           err.response?.data?.error ||
-          'Failed to exchange authorization code with GitHub.'
+          'Unable to complete GitHub authorization. Please try again.'
         );
       }
     };
@@ -55,7 +55,7 @@ export const GithubCallback = () => {
         {status === 'processing' && (
           <div className="space-y-3">
             <Loader2 className="w-10 h-10 text-brand-400 animate-spin mx-auto" />
-            <h2 className="text-base font-bold text-white">Completing GitHub Handshake</h2>
+            <h2 className="text-base font-bold text-white">Connecting to GitHub</h2>
             <p className="text-xs text-slate-400">{message}</p>
           </div>
         )}
@@ -65,7 +65,7 @@ export const GithubCallback = () => {
             <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center justify-center mx-auto">
               <CheckCircle2 className="w-6 h-6" />
             </div>
-            <h2 className="text-base font-bold text-white">GitHub Connected!</h2>
+            <h2 className="text-base font-bold text-white">GitHub Connected</h2>
             <p className="text-xs text-slate-300">{message}</p>
             {account && (
               <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 flex items-center space-x-3 text-left">
@@ -78,7 +78,7 @@ export const GithubCallback = () => {
                 )}
                 <div className="truncate">
                   <p className="text-xs font-bold text-white truncate">@{account.username}</p>
-                  <p className="text-[10px] text-slate-500 font-mono">ID: {account.githubId}</p>
+                  <p className="text-[11px] text-emerald-400">Account Authorized</p>
                 </div>
               </div>
             )}
@@ -86,7 +86,7 @@ export const GithubCallback = () => {
               href="/github"
               className="mt-4 w-full py-2.5 px-4 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold flex items-center justify-center space-x-2 shadow-md transition-all"
             >
-              <span>Return to GitHub Hub</span>
+              <span>Return to GitHub Integration</span>
               <ArrowRight className="w-4 h-4" />
             </a>
           </div>
@@ -97,7 +97,7 @@ export const GithubCallback = () => {
             <div className="w-12 h-12 rounded-2xl bg-rose-500/20 text-rose-400 border border-rose-500/30 flex items-center justify-center mx-auto">
               <AlertCircle className="w-6 h-6" />
             </div>
-            <h2 className="text-base font-bold text-white">OAuth Connection Failed</h2>
+            <h2 className="text-base font-bold text-white">Connection Failed</h2>
             <p className="text-xs text-rose-300 bg-rose-500/10 p-3 rounded-xl border border-rose-500/20 leading-relaxed">
               {message}
             </p>
@@ -105,7 +105,7 @@ export const GithubCallback = () => {
               href="/github"
               className="mt-4 inline-flex items-center space-x-2 text-xs text-slate-400 hover:text-white"
             >
-              <span>Back to GitHub Hub</span>
+              <span>Back to GitHub Integration</span>
             </a>
           </div>
         )}

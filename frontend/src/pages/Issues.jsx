@@ -6,19 +6,25 @@ import {
   Search,
   Trash2,
   Loader2,
-  ChevronRight,
-  ChevronLeft,
-  MoveRight,
-  Tag,
-  CheckCircle2,
-  Clock,
-  ArrowUpDown,
-  AlertCircle,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { issueApi } from '../api/client';
 import { CreateIssueModal } from '../components/CreateIssueModal';
 import { IssueDetailDrawer } from '../components/IssueDetailDrawer';
+
+const STATUS_LABELS = {
+  OPEN: 'Open',
+  IN_PROGRESS: 'In Progress',
+  RESOLVED: 'Resolved',
+  CLOSED: 'Closed',
+};
+
+const PRIORITY_LABELS = {
+  LOW: 'Low',
+  MEDIUM: 'Medium',
+  HIGH: 'High',
+  CRITICAL: 'Critical',
+};
 
 export const Issues = () => {
   const { currentOrg, currentProject } = useWorkspace();
@@ -34,14 +40,13 @@ export const Issues = () => {
   // Filters, Pagination, & Search
   const [searchQuery, setSearchQuery] = useState('');
   const [filterPriority, setFilterPriority] = useState('ALL');
-  const [viewMode, setViewMode] = useState('board'); // 'board' or 'list'
+  const [viewMode, setViewMode] = useState('board');
   const [currentPage, setCurrentPage] = useState(1);
   const [meta, setMeta] = useState({ total: 0, totalPages: 1, limit: 100 });
   const [draggedIssueId, setDraggedIssueId] = useState(null);
   const [dragOverCol, setDragOverCol] = useState(null);
   const [isDraggingActive, setIsDraggingActive] = useState(false);
 
-  // Prevent browser window from hijacking drop events and reloading the page
   useEffect(() => {
     const handleWindowDragOver = (e) => {
       e.preventDefault();
@@ -108,11 +113,10 @@ export const Issues = () => {
       setIssues((prev) => prev.filter((i) => i.id !== issueId));
       if (selectedIssueId === issueId) setSelectedIssueId(null);
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to delete issue.');
+      setError(err.response?.data?.message || 'Unable to delete issue.');
     }
   };
 
-  // Drag and Drop handlers
   const handleDragStart = (e, issueId) => {
     e.stopPropagation();
     setIsDraggingActive(true);
@@ -167,7 +171,6 @@ export const Issues = () => {
 
     const previousStatus = currentIssue.status;
 
-    // Optimistic UI update
     setIssues((prev) =>
       prev.map((i) => (i.id === issueId ? { ...i, status: targetStatus } : i))
     );
@@ -183,15 +186,13 @@ export const Issues = () => {
       }
     } catch (err) {
       console.error('Failed to update issue status:', err);
-      // Rollback to previous status on server failure
       setIssues((prev) =>
         prev.map((i) => (i.id === issueId ? { ...i, status: previousStatus } : i))
       );
-      alert(err.response?.data?.message || 'Failed to update issue status on server.');
+      setError(err.response?.data?.message || 'Unable to update issue status. Please try again.');
     }
   };
 
-  // Quick Move Action
   const handleQuickMove = async (e, issue, targetStatus) => {
     e.stopPropagation();
     e.preventDefault();
@@ -213,11 +214,11 @@ export const Issues = () => {
         );
       }
     } catch (err) {
-      console.error('Failed to quick-move issue:', err);
+      console.error('Failed to move issue:', err);
       setIssues((prev) =>
         prev.map((i) => (i.id === issue.id ? { ...i, status: previousStatus } : i))
       );
-      alert(err.response?.data?.message || 'Failed to update issue status on server.');
+      setError(err.response?.data?.message || 'Unable to update issue status. Please try again.');
     }
   };
 
@@ -251,14 +252,11 @@ export const Issues = () => {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight flex items-center space-x-2">
-            <span>Issues & Kanban Board</span>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-mono">
-              Live API
-            </span>
+          <h1 className="text-2xl font-bold text-white tracking-tight">
+            Issues &amp; Board
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Workspace: <span className="text-slate-200 font-semibold">{currentOrg?.name || 'All'}</span> / Project: <span className="text-brand-300 font-semibold">{currentProject?.name || 'Select Project'}</span>
+            {currentOrg?.name || 'Workspace'} / <span className="text-brand-300 font-semibold">{currentProject?.name || 'Select Project'}</span>
           </p>
         </div>
 
@@ -293,6 +291,12 @@ export const Issues = () => {
         </div>
       </div>
 
+      {error && (
+        <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs">
+          {error}
+        </div>
+      )}
+
       {/* Filter and Search Bar */}
       <div className="flex flex-col sm:flex-row items-center gap-3">
         <div className="relative flex-1 w-full">
@@ -311,7 +315,7 @@ export const Issues = () => {
           <select
             value={filterPriority}
             onChange={(e) => setFilterPriority(e.target.value)}
-            className="px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-800 text-slate-200 text-xs font-mono focus:outline-none focus:border-brand-500"
+            className="px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-800 text-slate-200 text-xs focus:outline-none focus:border-brand-500"
           >
             <option value="ALL">All Priorities</option>
             <option value="CRITICAL">Critical</option>
@@ -326,18 +330,17 @@ export const Issues = () => {
       {loading ? (
         <div className="py-20 text-center text-slate-500 flex flex-col items-center space-y-2">
           <Loader2 className="w-6 h-6 animate-spin text-brand-400" />
-          <span className="text-xs font-mono">Loading project issues...</span>
+          <span className="text-xs">Loading project issues...</span>
         </div>
       ) : !currentProject ? (
         <div className="glass-panel p-12 rounded-2xl border border-slate-800 text-center text-slate-500">
           <CheckSquare className="w-10 h-10 mx-auto mb-3 opacity-40 text-brand-400" />
           <h3 className="text-sm font-semibold text-slate-300">No Project Selected</h3>
           <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1">
-            Please choose or create a project from the sidebar to inspect issues.
+            Please choose or create a project from the sidebar to view and manage issues.
           </p>
         </div>
       ) : viewMode === 'board' ? (
-        /* Kanban Board View with Drag & Drop */
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-start">
           {columns.map((col) => {
             const colIssues = filteredIssues.filter((i) => i.status === col.key);
@@ -359,12 +362,12 @@ export const Issues = () => {
                 <div className="p-3.5 border-b border-slate-800/80 flex items-center justify-between">
                   <div className="flex items-center space-x-2">
                     <span className={`w-2 h-2 rounded-full ${col.dot}`} />
-                    <span className={`text-[11px] font-mono font-bold px-2 py-0.5 rounded-full border ${col.color}`}>
+                    <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${col.color}`}>
                       {col.label}
                     </span>
                   </div>
                   <div className="flex items-center space-x-1.5">
-                    <span className="text-xs font-mono text-slate-500">
+                    <span className="text-xs font-medium text-slate-500 tabular-nums">
                       {colIssues.length}
                     </span>
                     <button
@@ -429,9 +432,9 @@ export const Issues = () => {
                             </p>
                           )}
 
-                          <div className="pt-2 border-t border-slate-800/60 flex items-center justify-between text-[10px] font-mono">
-                            <span className={`px-1.5 py-0.5 rounded border ${priorityBadge[issue.priority]}`}>
-                              {issue.priority}
+                          <div className="pt-2 border-t border-slate-800/60 flex items-center justify-between text-[10px]">
+                            <span className={`px-2 py-0.5 rounded font-medium border ${priorityBadge[issue.priority]}`}>
+                              {PRIORITY_LABELS[issue.priority] || issue.priority}
                             </span>
                             <span className="text-slate-500">
                               {new Date(issue.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric' })}
@@ -443,12 +446,12 @@ export const Issues = () => {
                             onClick={(e) => e.stopPropagation()}
                             className="pt-1.5 flex items-center justify-between text-[10px] text-slate-500 border-t border-slate-800/40"
                           >
-                            <span className="text-[9px] uppercase font-mono text-slate-600">Move to:</span>
+                            <span className="text-[9px] uppercase font-medium text-slate-600">Move to:</span>
                             <div className="flex items-center space-x-1">
                               {columns
                                 .filter((c) => c.key !== issue.status)
                                 .map((target) => (
-                                   <button
+                                  <button
                                     key={target.key}
                                     type="button"
                                     onClick={(e) => handleQuickMove(e, issue, target.key)}
@@ -472,12 +475,12 @@ export const Issues = () => {
         /* List View */
         <div className="glass-panel rounded-2xl border border-slate-800 overflow-hidden">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-900/60 text-slate-400 border-b border-slate-800 font-mono">
+            <thead className="bg-slate-900/60 text-slate-400 border-b border-slate-800 text-[11px] uppercase tracking-wider">
               <tr>
                 <th className="py-3 px-6">Title</th>
-                <th className="py-3 px-6">Status Column</th>
+                <th className="py-3 px-6">Status</th>
                 <th className="py-3 px-6">Priority</th>
-                <th className="py-3 px-6">Created Date</th>
+                <th className="py-3 px-6">Created</th>
                 <th className="py-3 px-6 text-right">Actions</th>
               </tr>
             </thead>
@@ -491,17 +494,17 @@ export const Issues = () => {
                   <td className="py-3.5 px-6 font-semibold text-white truncate max-w-sm">
                     {issue.title}
                   </td>
-                  <td className="py-3.5 px-6 font-mono text-[11px]">
-                    <span className="px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-slate-300">
-                      {issue.status}
+                  <td className="py-3.5 px-6 text-[11px]">
+                    <span className="px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-700 text-slate-300 font-medium">
+                      {STATUS_LABELS[issue.status] || issue.status}
                     </span>
                   </td>
-                  <td className="py-3.5 px-6 font-mono text-[11px]">
-                    <span className={`px-2 py-0.5 rounded-full border ${priorityBadge[issue.priority]}`}>
-                      {issue.priority}
+                  <td className="py-3.5 px-6 text-[11px]">
+                    <span className={`px-2.5 py-0.5 rounded-full border font-medium ${priorityBadge[issue.priority]}`}>
+                      {PRIORITY_LABELS[issue.priority] || issue.priority}
                     </span>
                   </td>
-                  <td className="py-3.5 px-6 text-slate-400 font-mono text-[11px]">
+                  <td className="py-3.5 px-6 text-slate-400 text-[11px]">
                     {new Date(issue.createdAt).toLocaleDateString()}
                   </td>
                   <td className="py-3.5 px-6 text-right">

@@ -5,7 +5,6 @@ import {
   ExternalLink,
   Link2,
   CheckCircle2,
-  XCircle,
   Unlink,
   RefreshCw,
   Plus,
@@ -14,15 +13,10 @@ import {
   FolderGit2,
   Check,
   X,
-  Radio,
-  Clock,
-  Send,
-  Sparkles,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useSocket } from '../context/SocketContext';
 import { githubApi } from '../api/client';
-
 
 const formatRelativeTime = (dateStr) => {
   if (!dateStr) return 'Just now';
@@ -48,11 +42,11 @@ const getPayloadDetails = (d) => {
 
   const event = d.eventType || d.event;
   if (event === 'ping') {
-    return `Ping event acknowledged from GitHub (${d.repositoryFullName || p.repository?.full_name || 'repository'})`;
+    return `Repository connection verified (${d.repositoryFullName || p.repository?.full_name || 'repository'})`;
   }
   if (event === 'push') {
     const commitCount = p.commits?.length || 0;
-    const author = p.pusher?.name || p.sender?.login || 'developer';
+    const author = p.pusher?.name || p.sender?.login || 'team member';
     const branch = p.ref ? p.ref.replace('refs/heads/', '') : 'main';
     return `Pushed ${commitCount} commit${commitCount === 1 ? '' : 's'} to ${branch} by ${author}`;
   }
@@ -60,31 +54,35 @@ const getPayloadDetails = (d) => {
     return `Issue ${d.action || 'updated'}: "${p.issue?.title || 'Untitled'}"`;
   }
   if (event === 'pull_request') {
-    return `PR #${p.pull_request?.number || ''} ${d.action || 'updated'}: "${p.pull_request?.title || 'Untitled'}"`;
+    return `Pull Request #${p.pull_request?.number || ''} ${d.action || 'updated'}: "${p.pull_request?.title || 'Untitled'}"`;
   }
-  return d.details || `Webhook event payload received for ${d.repositoryFullName || p.repository?.full_name || 'repository'}`;
+  return d.details || `Repository activity recorded for ${d.repositoryFullName || p.repository?.full_name || 'repository'}`;
+};
+
+const EVENT_STATUS_LABELS = {
+  PROCESSED: 'Synced',
+  PENDING: 'Pending',
+  FAILED: 'Attention Needed',
 };
 
 export const GithubHub = () => {
   const { currentOrg, currentProject } = useWorkspace();
 
-  // State
   const [projectRepos, setProjectRepos] = useState([]);
   const [userRepos, setUserRepos] = useState([]);
   const [loadingProjectRepos, setLoadingProjectRepos] = useState(false);
   const [loadingUserRepos, setLoadingUserRepos] = useState(false);
-  const [userReposError, setUserReposError] = useState('');
   const [isGithubConnected, setIsGithubConnected] = useState(false);
   const [connectingOAuth, setConnectingOAuth] = useState(false);
   const [disconnectingAccount, setDisconnectingAccount] = useState(false);
-  const [activeTab, setActiveTab] = useState('repositories'); // 'repositories' | 'webhooks' | 'activity'
+  const [activeTab, setActiveTab] = useState('repositories');
+  const [statusMessage, setStatusMessage] = useState(null);
 
   // Link Repo Modal
   const [isLinkModalOpen, setIsLinkModalOpen] = useState(false);
   const [selectedRepoId, setSelectedRepoId] = useState('');
   const [linkingRepo, setLinkingRepo] = useState(false);
   const [linkError, setLinkError] = useState('');
-
 
   const { socket } = useSocket();
   const [webhookDeliveries, setWebhookDeliveries] = useState([]);
@@ -97,7 +95,7 @@ export const GithubHub = () => {
       const list = res.data?.data || [];
       setWebhookDeliveries(Array.isArray(list) ? list : []);
     } catch (err) {
-      console.warn('Could not fetch webhook deliveries:', err);
+      console.warn('Could not fetch repository activity:', err);
     } finally {
       setLoadingWebhooks(false);
     }
@@ -129,39 +127,6 @@ export const GithubHub = () => {
     };
   }, [socket]);
 
-  // Webhook Simulation / Ingress state
-  const [simulatingWebhook, setSimulatingWebhook] = useState(false);
-  const [simulatedDeliveries, setSimulatedDeliveries] = useState([
-    {
-      id: 'del_9420ab1e',
-      event: 'push',
-      action: null,
-      ref: 'refs/heads/main',
-      status: 'PROCESSED',
-      timestamp: '15m ago',
-      details: 'Pushed 2 commits to main branch',
-    },
-    {
-      id: 'del_7718fc3a',
-      event: 'issues',
-      action: 'opened',
-      ref: null,
-      status: 'PROCESSED',
-      timestamp: '1h ago',
-      details: 'Issue opened: "Optimize Redis BullMQ connection pooling"',
-    },
-    {
-      id: 'del_1029ba88',
-      event: 'pull_request',
-      action: 'opened',
-      ref: 'refs/heads/frontend-feat',
-      status: 'PROCESSED',
-      timestamp: '3h ago',
-      details: 'PR #12: "Implement FlowForge React Frontend"',
-    },
-  ]);
-
-  // Load project connected repos
   const fetchProjectRepos = async () => {
     if (!currentOrg?.id || !currentProject?.id) {
       setProjectRepos([]);
@@ -180,7 +145,6 @@ export const GithubHub = () => {
     }
   };
 
-  // Check if user's GitHub account is connected by fetching user repos
   const checkGithubConnection = async () => {
     setLoadingUserRepos(true);
     try {
@@ -189,7 +153,6 @@ export const GithubHub = () => {
       setUserRepos(Array.isArray(list) ? list : []);
       setIsGithubConnected(true);
     } catch (err) {
-      // 404 means GitHub account is not yet connected
       if (err.response?.status === 404) {
         setIsGithubConnected(false);
       } else {
@@ -206,9 +169,9 @@ export const GithubHub = () => {
     checkGithubConnection();
   }, [currentOrg?.id, currentProject?.id]);
 
-  // Start GitHub OAuth
   const handleConnectGithub = async () => {
     setConnectingOAuth(true);
+    setStatusMessage(null);
     try {
       const res = await githubApi.getConnectUrl();
       const url = res.data?.data?.url;
@@ -217,23 +180,32 @@ export const GithubHub = () => {
       }
     } catch (err) {
       console.error('Failed to get GitHub auth URL:', err);
-      alert(err.response?.data?.message || 'Failed to initiate GitHub OAuth.');
+      setStatusMessage({
+        type: 'error',
+        text: err.response?.data?.message || 'Unable to start GitHub connection.',
+      });
       setConnectingOAuth(false);
     }
   };
 
-  // Disconnect GitHub Account
   const handleDisconnectGithub = async () => {
     if (!window.confirm('Disconnect your GitHub account from FlowForge?')) return;
     setDisconnectingAccount(true);
+    setStatusMessage(null);
     try {
       await githubApi.disconnect();
       setIsGithubConnected(false);
       setUserRepos([]);
-      alert('GitHub account disconnected successfully.');
+      setStatusMessage({
+        type: 'success',
+        text: 'GitHub account disconnected.',
+      });
     } catch (err) {
       console.error('Failed to disconnect GitHub:', err);
-      alert(err.response?.data?.message || 'Failed to disconnect GitHub account.');
+      setStatusMessage({
+        type: 'error',
+        text: err.response?.data?.message || 'Failed to disconnect GitHub account.',
+      });
     } finally {
       setDisconnectingAccount(false);
     }
@@ -245,7 +217,6 @@ export const GithubHub = () => {
     checkGithubConnection();
   };
 
-  // Link Repository to Project
   const handleLinkRepository = async (e) => {
     e.preventDefault();
     if (!selectedRepoId || !currentOrg?.id || !currentProject?.id) return;
@@ -273,37 +244,17 @@ export const GithubHub = () => {
     }
   };
 
-  // Unlink Repository from Project
   const handleUnlinkRepository = async (repoId) => {
     if (!window.confirm('Unlink this repository from the project?')) return;
     try {
       await githubApi.disconnectProjectRepo(currentOrg.id, currentProject.id, repoId);
       setProjectRepos((prev) => prev.filter((r) => r.id !== repoId));
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to unlink repository.');
+      setStatusMessage({
+        type: 'error',
+        text: err.response?.data?.message || 'Failed to unlink repository.',
+      });
     }
-  };
-
-  // Webhook Test trigger simulation
-    const handleSimulateWebhook = () => {
-    setSimulatingWebhook(true);
-    setTimeout(() => {
-      const newDel = {
-        id: `sim_${Math.random().toString(16).substring(2, 10)}`,
-        deliveryId: `del_${Math.random().toString(16).substring(2, 10)}`,
-        eventType: 'push',
-        action: null,
-        status: 'PROCESSED',
-        createdAt: new Date().toISOString(),
-        payload: {
-          ref: 'refs/heads/frontend-feat',
-          commits: [1],
-          pusher: { name: 'developer' },
-        },
-      };
-      setWebhookDeliveries((prev) => [newDel, ...prev]);
-      setSimulatingWebhook(false);
-    }, 600);
   };
 
   return (
@@ -311,18 +262,14 @@ export const GithubHub = () => {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight flex items-center space-x-2">
-            <span>GitHub Integration Hub</span>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-brand-500/20 text-brand-300 border border-brand-500/30 font-mono">
-              OAuth & Webhooks
-            </span>
+          <h1 className="text-2xl font-bold text-white tracking-tight">
+            GitHub Integration
           </h1>
           <p className="text-xs text-slate-400 mt-1">
-            Connect your personal GitHub account, link repositories to <span className="text-brand-300 font-semibold">{currentProject?.name || 'FlowForge'}</span>, and inspect webhook deliveries.
+            Connect your GitHub account, link repositories to <span className="text-brand-300 font-semibold">{currentProject?.name || 'your project'}</span>, and monitor repository updates.
           </p>
         </div>
 
-        {/* Global Connection Button */}
         <div className="flex items-center space-x-2">
           {isGithubConnected ? (
             <button
@@ -340,11 +287,26 @@ export const GithubHub = () => {
               className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold border border-slate-700 flex items-center space-x-2 transition-colors shadow-md"
             >
               <Github className="w-4 h-4 text-white" />
-              <span>{connectingOAuth ? 'Redirecting to GitHub...' : 'Connect GitHub Account'}</span>
+              <span>{connectingOAuth ? 'Connecting to GitHub...' : 'Connect GitHub Account'}</span>
             </button>
           )}
         </div>
       </div>
+
+      {statusMessage && (
+        <div
+          className={`p-3 rounded-xl text-xs flex items-center justify-between ${
+            statusMessage.type === 'success'
+              ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-300'
+              : 'bg-rose-500/10 border border-rose-500/30 text-rose-300'
+          }`}
+        >
+          <span>{statusMessage.text}</span>
+          <button onClick={() => setStatusMessage(null)} className="p-0.5 hover:text-white">
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Account Status Card */}
       <div className="glass-panel p-5 rounded-2xl border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -354,21 +316,21 @@ export const GithubHub = () => {
           </div>
           <div>
             <div className="flex items-center space-x-2">
-              <h3 className="text-sm font-bold text-white">GitHub OAuth Account</h3>
+              <h3 className="text-sm font-bold text-white">GitHub Account</h3>
               <span
-                className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${
+                className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${
                   isGithubConnected
                     ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
                     : 'bg-amber-500/10 text-amber-400 border-amber-500/30'
                 }`}
               >
-                {isGithubConnected ? 'CONNECTED' : 'NOT CONNECTED'}
+                {isGithubConnected ? 'Connected' : 'Not Connected'}
               </span>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
               {isGithubConnected
-                ? `Authorized with repo, read:user, and user:email scopes. ${userRepos.length} accessible repositories.`
-                : 'Connect your GitHub profile to link repositories directly to this FlowForge project.'}
+                ? `Connected and authorized. ${userRepos.length} repositories available to link.`
+                : 'Connect your GitHub account to link repositories directly to this project.'}
             </p>
           </div>
         </div>
@@ -405,7 +367,7 @@ export const GithubHub = () => {
               : 'text-slate-400 hover:text-slate-200'
           }`}
         >
-          Activity & Webhooks
+          Repository Activity
         </button>
         <button
           onClick={() => setActiveTab('activity')}
@@ -415,7 +377,7 @@ export const GithubHub = () => {
               : 'text-slate-400 hover:text-slate-200'
           }`}
         >
-          PR & Commits Sync
+          Sync Status
         </button>
       </div>
 
@@ -425,14 +387,14 @@ export const GithubHub = () => {
           {loadingProjectRepos ? (
             <div className="py-16 text-center text-slate-500 flex flex-col items-center space-y-2">
               <Loader2 className="w-6 h-6 animate-spin text-brand-400" />
-              <span className="text-xs font-mono">Loading connected repositories...</span>
+              <span className="text-xs">Loading linked repositories...</span>
             </div>
           ) : projectRepos.length === 0 ? (
             <div className="glass-panel p-12 rounded-2xl border border-slate-800 text-center text-slate-500">
               <FolderGit2 className="w-10 h-10 mx-auto mb-3 opacity-40 text-brand-400" />
               <h3 className="text-sm font-semibold text-slate-300">No Repositories Linked</h3>
               <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1">
-                Link a GitHub repository to synchronize code commits, branches, issues, and deployments.
+                Link a GitHub repository to keep commits, pull requests, and project updates synchronized.
               </p>
               {isGithubConnected && (
                 <button
@@ -440,7 +402,7 @@ export const GithubHub = () => {
                   className="mt-4 px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold inline-flex items-center space-x-1.5 shadow-md"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>Link a Repository Now</span>
+                  <span>Link a Repository</span>
                 </button>
               )}
             </div>
@@ -461,7 +423,7 @@ export const GithubHub = () => {
                           <h4 className="text-xs font-bold text-white truncate">
                             {repo.fullName || `${repo.owner}/${repo.name}`}
                           </h4>
-                          <span className="text-[10px] text-slate-500 font-mono">
+                          <span className="text-[11px] text-slate-500">
                             Default branch: {repo.defaultBranch || 'main'}
                           </span>
                         </div>
@@ -489,12 +451,12 @@ export const GithubHub = () => {
                     </div>
                   </div>
 
-                  <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between text-[10px] text-slate-400 font-mono">
-                    <span className="flex items-center space-x-1 text-emerald-400">
-                      <CheckCircle2 className="w-3 h-3" />
-                      <span>Webhooks Synced</span>
+                  <div className="pt-3 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+                    <span className="flex items-center space-x-1 text-emerald-400 font-medium">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      <span>Automatic Sync Active</span>
                     </span>
-                    <span>Repo ID: {repo.githubRepoId}</span>
+                    <span className="text-slate-500">Connected</span>
                   </div>
                 </div>
               ))}
@@ -503,17 +465,17 @@ export const GithubHub = () => {
         </div>
       )}
 
-      {/* Tab 2: Webhook Delivery Center */}
+      {/* Tab 2: Repository Activity */}
       {activeTab === 'webhooks' && (
         <div className="space-y-4">
           <div className="glass-panel rounded-2xl border border-slate-800 overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
               <div>
                 <h3 className="text-xs font-bold text-slate-200 uppercase tracking-wider">
-                  Recent Deliveries & Activity
+                  Recent Repository Activity
                 </h3>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  Live updates and events received from your connected GitHub repositories.
+                  Commits, pull requests, and updates received from your connected repositories.
                 </p>
               </div>
 
@@ -529,22 +491,21 @@ export const GithubHub = () => {
 
             <div className="overflow-x-auto">
               {loadingWebhooks && webhookDeliveries.length === 0 ? (
-                <div className="py-12 text-center text-xs text-slate-500 font-mono flex items-center justify-center space-x-2">
+                <div className="py-12 text-center text-xs text-slate-500 flex items-center justify-center space-x-2">
                   <Loader2 className="w-4 h-4 animate-spin text-brand-400" />
-                  <span>Loading recent events...</span>
+                  <span>Loading recent activity...</span>
                 </div>
               ) : webhookDeliveries.length === 0 ? (
-                <div className="py-12 text-center text-xs text-slate-500 font-mono space-y-1">
-                  <p>No repository events recorded yet.</p>
-                  <p className="text-[11px] text-slate-600">
-                    Events will appear here automatically when actions occur in your connected GitHub repository.
+                <div className="py-12 text-center text-xs text-slate-500 space-y-1">
+                  <p className="font-medium text-slate-400">No repository activity recorded yet.</p>
+                  <p className="text-[11px] text-slate-500">
+                    Activity will appear here automatically when updates occur in your linked GitHub repositories.
                   </p>
                 </div>
               ) : (
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-slate-900/60 text-slate-400 border-b border-slate-800 text-[11px]">
+                  <thead className="bg-slate-900/60 text-slate-400 border-b border-slate-800 text-[11px] uppercase tracking-wider">
                     <tr>
-                      <th className="py-3 px-6">Event ID</th>
                       <th className="py-3 px-6">Event</th>
                       <th className="py-3 px-6">Summary</th>
                       <th className="py-3 px-6">Status</th>
@@ -553,7 +514,7 @@ export const GithubHub = () => {
                   </thead>
                   <tbody className="divide-y divide-slate-800/60 text-slate-300">
                     {webhookDeliveries.map((d) => {
-                      const eventName = d.eventType || d.event || 'update';
+                      const eventName = (d.eventType || d.event || 'update').replace('_', ' ');
                       const deliveryUuid = d.deliveryId || d.id || 'unknown';
                       const statusVal = d.status || 'PROCESSED';
                       const timeStr = formatRelativeTime(d.createdAt || d.processedAt || d.timestamp);
@@ -561,20 +522,17 @@ export const GithubHub = () => {
 
                       return (
                         <tr key={d.id || deliveryUuid} className="hover:bg-slate-800/30 transition-colors">
-                          <td className="py-3 px-6 font-mono text-[11px] text-brand-300">
-                            {deliveryUuid.length > 18 ? deliveryUuid.substring(0, 14) + '...' : deliveryUuid}
-                          </td>
                           <td className="py-3 px-6 text-[11px]">
-                            <span className="px-2 py-0.5 rounded-full bg-slate-800 border border-slate-700 capitalize font-medium">
+                            <span className="px-2.5 py-0.5 rounded-full bg-slate-800 border border-slate-700 capitalize font-medium">
                               {eventName} {d.action ? `(${d.action})` : ''}
                             </span>
                           </td>
-                          <td className="py-3 px-6 text-slate-300 max-w-sm truncate" title={summary}>
+                          <td className="py-3 px-6 text-slate-300 max-w-md truncate" title={summary}>
                             {summary}
                           </td>
                           <td className="py-3 px-6 text-[10px]">
                             <span
-                              className={`px-2 py-0.5 rounded-full border font-medium ${
+                              className={`px-2.5 py-0.5 rounded-full border font-medium ${
                                 statusVal === 'PROCESSED'
                                   ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
                                   : statusVal === 'PENDING'
@@ -582,7 +540,7 @@ export const GithubHub = () => {
                                   : 'bg-rose-500/10 text-rose-400 border-rose-500/30'
                               }`}
                             >
-                              {statusVal}
+                              {EVENT_STATUS_LABELS[statusVal] || statusVal}
                             </span>
                           </td>
                           <td className="py-3 px-6 text-slate-400 text-[11px]">
@@ -599,17 +557,17 @@ export const GithubHub = () => {
         </div>
       )}
 
-      {/* Tab 3: PR & Commits Sync Preview */}
+      {/* Tab 3: Sync Status */}
       {activeTab === 'activity' && (
         <div className="glass-panel p-8 rounded-2xl border border-slate-800 text-center space-y-3">
           <GitBranch className="w-10 h-10 mx-auto text-brand-400 opacity-60" />
-          <h3 className="text-sm font-bold text-white">Pull Requests & Commit Feed</h3>
+          <h3 className="text-sm font-bold text-white">Automatic Repository Synchronization</h3>
           <p className="text-xs text-slate-400 max-w-md mx-auto leading-relaxed">
-            As pull requests and push commits arrive through your connected repository webhooks, FlowForge automatically updates the Kanban issue status and links developer activity.
+            When pull requests and code updates occur in your connected repositories, FlowForge automatically keeps your team&apos;s issue status and project timeline up to date.
           </p>
           <div className="pt-2">
-            <span className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-[11px] font-mono">
-              <Check className="w-3 h-3" />
+            <span className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-[11px] font-medium">
+              <Check className="w-3.5 h-3.5" />
               <span>Automatic Sync Active</span>
             </span>
           </div>
@@ -646,22 +604,22 @@ export const GithubHub = () => {
                   Select GitHub Repository
                 </label>
                 {loadingUserRepos ? (
-                  <div className="py-4 text-center text-xs text-slate-500 font-mono flex items-center justify-center space-x-2">
+                  <div className="py-4 text-center text-xs text-slate-500 flex items-center justify-center space-x-2">
                     <Loader2 className="w-4 h-4 animate-spin text-brand-400" />
-                    <span>Loading your repositories from GitHub API...</span>
+                    <span>Loading your repositories...</span>
                   </div>
                 ) : userRepos.length === 0 ? (
                   <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-500 text-center">
-                    No repositories found in your GitHub account.
+                    No repositories found in your connected GitHub account.
                   </div>
                 ) : (
                   <select
                     value={selectedRepoId}
                     onChange={(e) => setSelectedRepoId(e.target.value)}
                     required
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-slate-100 text-xs font-mono focus:border-brand-500 focus:outline-none"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-slate-100 text-xs focus:border-brand-500 focus:outline-none"
                   >
-                    <option value="">-- Choose a repository --</option>
+                    <option value="">Choose a repository</option>
                     {userRepos.map((r) => (
                       <option key={r.githubRepoId} value={r.githubRepoId}>
                         {r.fullName} ({r.defaultBranch || 'main'})
@@ -670,7 +628,7 @@ export const GithubHub = () => {
                   </select>
                 )}
                 <p className="text-[10px] text-slate-500 mt-1">
-                  Only repositories accessible by your authorized OAuth token are shown.
+                  Showing repositories accessible from your connected GitHub account.
                 </p>
               </div>
 
