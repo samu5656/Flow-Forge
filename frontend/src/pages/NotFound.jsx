@@ -8,9 +8,9 @@ export const NotFound = () => {
       <div className="w-16 h-16 rounded-2xl bg-brand-500/10 border border-brand-500/20 flex items-center justify-center text-brand-400 mb-6 glow-brand-sm">
         <Compass className="w-8 h-8" />
       </div>
-      <h1 className="text-3xl font-extrabold text-white">404 — Route Not Found</h1>
+      <h1 className="text-3xl font-extrabold text-white">404 — Page Not Found</h1>
       <p className="mt-2 text-xs text-slate-400 max-w-sm">
-        The developer path you requested does not exist or has been relocated.
+        The page you requested does not exist or may have been moved.
       </p>
       <Link
         to="/"

@@ -16,7 +16,6 @@ export const CreateOrgModal = ({ isOpen, onClose }) => {
   const handleNameChange = (e) => {
     const val = e.target.value;
     setName(val);
-    // Auto-generate clean lowercase slug
     const generatedSlug = val
       .toLowerCase()
       .trim()
@@ -50,7 +49,7 @@ export const CreateOrgModal = ({ isOpen, onClose }) => {
       const msg =
         err.response?.data?.message ||
         err.response?.data?.error ||
-        'Could not create workspace organization.';
+        'Could not create organization workspace.';
       setError(msg);
     } finally {
       setLoading(false);
@@ -67,7 +66,7 @@ export const CreateOrgModal = ({ isOpen, onClose }) => {
             </div>
             <div>
               <h2 className="text-sm font-bold text-white">Create Organization</h2>
-              <p className="text-[11px] text-slate-400">Add a new organization workspace</p>
+              <p className="text-[11px] text-slate-400">Set up a new team workspace</p>
             </div>
           </div>
           <button
@@ -98,13 +97,13 @@ export const CreateOrgModal = ({ isOpen, onClose }) => {
               value={name}
               onChange={handleNameChange}
               placeholder="e.g. Acme Corp"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-slate-100 text-xs placeholder-slate-600 focus:outline-none focus:border-brand-500 font-mono"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-slate-100 text-xs placeholder-slate-600 focus:outline-none focus:border-brand-500"
             />
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-slate-300 mb-1">
-              Organization Slug (unique identifier)
+              Workspace Handle
             </label>
             <input
               type="text"
@@ -114,10 +113,10 @@ export const CreateOrgModal = ({ isOpen, onClose }) => {
               value={slug}
               onChange={(e) => setSlug(e.target.value.toLowerCase())}
               placeholder="e.g. acme-corp"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-slate-100 text-xs placeholder-slate-600 focus:outline-none focus:border-brand-500 font-mono"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-slate-100 text-xs placeholder-slate-600 focus:outline-none focus:border-brand-500"
             />
             <p className="text-[10px] text-slate-500 mt-1">
-              Lowercase alphanumeric and hyphens only (e.g. dev-team).
+              Unique short identifier using lowercase letters, numbers, and hyphens.
             </p>
           </div>
 
@@ -130,7 +129,7 @@ export const CreateOrgModal = ({ isOpen, onClose }) => {
               maxLength={500}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Engineering, DevOps, and Product management space..."
+              placeholder="Describe your organization, department, or focus area..."
               className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-slate-100 text-xs placeholder-slate-600 focus:outline-none focus:border-brand-500"
             />
           </div>

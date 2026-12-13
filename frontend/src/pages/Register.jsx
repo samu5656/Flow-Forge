@@ -22,7 +22,7 @@ export const Register = () => {
 
     try {
       await register({ name, email, password });
-      setSuccess('Account created successfully! Redirecting to sign in...');
+      setSuccess('Account created successfully. Redirecting to sign in...');
       setTimeout(() => {
         navigate('/login');
       }, 1500);
@@ -54,10 +54,10 @@ export const Register = () => {
           </span>
         </div>
         <h2 className="text-center text-xl font-bold text-slate-100">
-          Create your developer profile
+          Create your workspace account
         </h2>
         <p className="mt-2 text-center text-xs text-slate-400">
-          Join organizations, track issues, connect GitHub repos and AI workflows
+          Collaborate with your organization, manage projects, and streamline delivery
         </p>
       </div>
 
@@ -89,14 +89,14 @@ export const Register = () => {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Alex Mercer"
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-950/70 border border-slate-800 text-slate-100 text-xs placeholder-slate-600 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all font-mono"
+                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-950/70 border border-slate-800 text-slate-100 text-xs placeholder-slate-600 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all"
                 />
               </div>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                Email Address
+                Work Email
               </label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-slate-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -105,8 +105,8 @@ export const Register = () => {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="alex@flowforge.dev"
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-950/70 border border-slate-800 text-slate-100 text-xs placeholder-slate-600 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all font-mono"
+                  placeholder="name@company.com"
+                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-950/70 border border-slate-800 text-slate-100 text-xs placeholder-slate-600 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all"
                 />
               </div>
             </div>
@@ -123,7 +123,7 @@ export const Register = () => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Minimum 8 characters"
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-950/70 border border-slate-800 text-slate-100 text-xs placeholder-slate-600 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all font-mono"
+                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-950/70 border border-slate-800 text-slate-100 text-xs placeholder-slate-600 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all"
                 />
               </div>
             </div>
@@ -146,7 +146,7 @@ export const Register = () => {
 
           <div className="mt-6 pt-5 border-t border-slate-800/80">
             <p className="text-center text-xs text-slate-400">
-              Already registered?{' '}
+              Already have an account?{' '}
               <Link
                 to="/login"
                 className="text-brand-400 hover:text-brand-300 font-semibold"

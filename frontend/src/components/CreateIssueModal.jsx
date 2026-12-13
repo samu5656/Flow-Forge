@@ -12,7 +12,6 @@ export const CreateIssueModal = ({ isOpen, onClose, onCreated, initialStatus = '
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  // Keep status in sync if initialStatus changes
   React.useEffect(() => {
     setStatus(initialStatus);
   }, [initialStatus]);
@@ -22,7 +21,7 @@ export const CreateIssueModal = ({ isOpen, onClose, onCreated, initialStatus = '
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!currentOrg?.id || !currentProject?.id) {
-      setError('Active organization and project are required.');
+      setError('Please select an active workspace and project first.');
       return;
     }
     setError('');
@@ -49,7 +48,7 @@ export const CreateIssueModal = ({ isOpen, onClose, onCreated, initialStatus = '
       setError(
         err.response?.data?.message ||
         err.response?.data?.error ||
-        'Could not create issue.'
+        'Could not create task.'
       );
     } finally {
       setLoading(false);
@@ -61,9 +60,9 @@ export const CreateIssueModal = ({ isOpen, onClose, onCreated, initialStatus = '
       <div className="w-full max-w-lg glass-panel rounded-2xl border border-slate-800 shadow-2xl p-6 animate-in zoom-in-95 duration-150">
         <div className="flex items-center justify-between pb-4 border-b border-slate-800">
           <div>
-            <h2 className="text-sm font-bold text-white">Create Issue</h2>
+            <h2 className="text-sm font-bold text-white">Create New Issue</h2>
             <p className="text-[11px] text-slate-400">
-              In project <span className="text-brand-300 font-semibold">{currentProject?.name}</span>
+              Project: <span className="text-brand-300 font-semibold">{currentProject?.name}</span>
             </p>
           </div>
           <button
@@ -84,7 +83,7 @@ export const CreateIssueModal = ({ isOpen, onClose, onCreated, initialStatus = '
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <div>
             <label className="block text-xs font-semibold text-slate-300 mb-1">
-              Issue Title
+              Title
             </label>
             <input
               type="text"
@@ -93,7 +92,7 @@ export const CreateIssueModal = ({ isOpen, onClose, onCreated, initialStatus = '
               maxLength={200}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Implement BullMQ retry exponential backoff"
+              placeholder="e.g. Finalize Q3 customer onboarding checklist"
               className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-slate-100 text-xs placeholder-slate-600 focus:outline-none focus:border-brand-500"
             />
           </div>
@@ -106,43 +105,43 @@ export const CreateIssueModal = ({ isOpen, onClose, onCreated, initialStatus = '
               <select
                 value={priority}
                 onChange={(e) => setPriority(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-200 text-xs focus:outline-none focus:border-brand-500 font-mono"
+                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-200 text-xs focus:outline-none focus:border-brand-500"
               >
-                <option value="LOW">LOW</option>
-                <option value="MEDIUM">MEDIUM</option>
-                <option value="HIGH">HIGH</option>
-                <option value="CRITICAL">CRITICAL</option>
+                <option value="LOW">Low</option>
+                <option value="MEDIUM">Medium</option>
+                <option value="HIGH">High</option>
+                <option value="CRITICAL">Critical</option>
               </select>
             </div>
 
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1">
-                Initial Column / Status
+                Status
               </label>
               <select
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-200 text-xs focus:outline-none focus:border-brand-500 font-mono"
+                className="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-slate-200 text-xs focus:outline-none focus:border-brand-500"
               >
-                <option value="OPEN">OPEN</option>
-                <option value="IN_PROGRESS">IN_PROGRESS</option>
-                <option value="RESOLVED">RESOLVED</option>
-                <option value="CLOSED">CLOSED</option>
+                <option value="OPEN">Open</option>
+                <option value="IN_PROGRESS">In Progress</option>
+                <option value="RESOLVED">Resolved</option>
+                <option value="CLOSED">Closed</option>
               </select>
             </div>
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-slate-300 mb-1">
-              Description (Markdown formatted)
+              Description
             </label>
             <textarea
               rows={4}
               maxLength={5000}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Provide technical context, steps to reproduce, or specifications..."
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-slate-100 text-xs placeholder-slate-600 focus:outline-none focus:border-brand-500 leading-relaxed font-sans"
+              placeholder="Add details, acceptance criteria, or notes for your team..."
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-slate-100 text-xs placeholder-slate-600 focus:outline-none focus:border-brand-500 leading-relaxed"
             />
           </div>
 

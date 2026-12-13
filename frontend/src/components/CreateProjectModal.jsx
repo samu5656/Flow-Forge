@@ -102,14 +102,14 @@ export const CreateProjectModal = ({ isOpen, onClose }) => {
               maxLength={100}
               value={name}
               onChange={handleNameChange}
-              placeholder="e.g. Core API Service"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-slate-100 text-xs placeholder-slate-600 focus:outline-none focus:border-emerald-500 font-mono"
+              placeholder="e.g. Q3 Product Launch"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-slate-100 text-xs placeholder-slate-600 focus:outline-none focus:border-emerald-500"
             />
           </div>
 
           <div>
             <label className="block text-xs font-semibold text-slate-300 mb-1">
-              Project Slug
+              Project Handle
             </label>
             <input
               type="text"
@@ -118,8 +118,8 @@ export const CreateProjectModal = ({ isOpen, onClose }) => {
               maxLength={100}
               value={slug}
               onChange={(e) => setSlug(e.target.value.toLowerCase())}
-              placeholder="e.g. core-api-service"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-slate-100 text-xs placeholder-slate-600 focus:outline-none focus:border-emerald-500 font-mono"
+              placeholder="e.g. q3-product-launch"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-slate-100 text-xs placeholder-slate-600 focus:outline-none focus:border-emerald-500"
             />
           </div>
 
@@ -132,7 +132,7 @@ export const CreateProjectModal = ({ isOpen, onClose }) => {
               maxLength={1000}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Backend microservice, routing, database models..."
+              placeholder="Project objectives, scope, and key deliverables..."
               className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-800 text-slate-100 text-xs placeholder-slate-600 focus:outline-none focus:border-emerald-500"
             />
           </div>

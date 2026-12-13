@@ -25,21 +25,16 @@ export const Login = () => {
       const msg =
         err.response?.data?.message ||
         err.response?.data?.error ||
-        'Authentication failed. Please check your credentials.';
+        'Sign in failed. Please check your email and password.';
       setError(msg);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleDemoFill = () => {
-    setEmail('developer@flowforge.dev');
-    setPassword('Developer123!');
-  };
-
   return (
     <div className="min-h-screen bg-[#090d16] flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden">
-      {/* Background neon ambient glows */}
+      {/* Background ambient glows */}
       <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-brand-600/10 rounded-full blur-3xl pointer-events-none" />
       <div className="absolute bottom-1/4 right-1/4 w-72 h-72 bg-indigo-600/10 rounded-full blur-3xl pointer-events-none" />
 
@@ -53,10 +48,10 @@ export const Login = () => {
           </span>
         </div>
         <h2 className="text-center text-xl font-bold text-slate-100">
-          Sign in to your developer workspace
+          Sign in to your workspace
         </h2>
         <p className="mt-2 text-center text-xs text-slate-400">
-          AI-powered project collaboration, deployments, and GitHub sync
+          Enterprise project management, team collaboration, and AI insights
         </p>
       </div>
 
@@ -81,8 +76,8 @@ export const Login = () => {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="developer@company.com"
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-950/70 border border-slate-800 text-slate-100 text-xs placeholder-slate-600 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all font-mono"
+                  placeholder="name@company.com"
+                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-950/70 border border-slate-800 text-slate-100 text-xs placeholder-slate-600 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all"
                 />
               </div>
             </div>
@@ -101,7 +96,7 @@ export const Login = () => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••••••"
-                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-950/70 border border-slate-800 text-slate-100 text-xs placeholder-slate-600 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all font-mono"
+                  className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-950/70 border border-slate-800 text-slate-100 text-xs placeholder-slate-600 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 transition-all"
                 />
               </div>
             </div>
@@ -122,17 +117,9 @@ export const Login = () => {
             </button>
           </form>
 
-          <div className="mt-6 pt-5 border-t border-slate-800/80 flex flex-col space-y-3">
-            <button
-              type="button"
-              onClick={handleDemoFill}
-              className="w-full py-2 px-3 rounded-lg bg-slate-800/60 hover:bg-slate-800 border border-slate-700/60 text-slate-300 text-xs font-mono transition-colors"
-            >
-              Prefill Demo Credentials
-            </button>
-
+          <div className="mt-6 pt-5 border-t border-slate-800/80">
             <p className="text-center text-xs text-slate-400">
-              Don't have an account yet?{' '}
+              Don&apos;t have an account yet?{' '}
               <Link
                 to="/register"
                 className="text-brand-400 hover:text-brand-300 font-semibold"

@@ -1,7 +1,7 @@
 import { GoogleGenerativeAI } from "@google/generative-ai";
 
 if (!process.env.GEMINI_API_KEY) {
-    console.warn("⚠️ Warning: GEMINI_API_KEY is not defined in environment variables!");
+    console.warn(" Warning: GEMINI_API_KEY is not defined in environment variables!");
 }
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");

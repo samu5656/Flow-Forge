@@ -6,13 +6,26 @@ import {
   Plus,
   Trash2,
   Clock,
-  AlertCircle,
   Loader2,
   Check,
   Edit3,
 } from 'lucide-react';
 import { issueApi, taskApi } from '../api/client';
 import { useWorkspace } from '../context/WorkspaceContext';
+
+const STATUS_LABELS = {
+  OPEN: 'Open',
+  IN_PROGRESS: 'In Progress',
+  RESOLVED: 'Resolved',
+  CLOSED: 'Closed',
+};
+
+const PRIORITY_LABELS = {
+  LOW: 'Low',
+  MEDIUM: 'Medium',
+  HIGH: 'High',
+  CRITICAL: 'Critical',
+};
 
 export const IssueDetailDrawer = ({ issueId, isOpen, onClose, onUpdated }) => {
   const { currentOrg, currentProject } = useWorkspace();
@@ -23,7 +36,6 @@ export const IssueDetailDrawer = ({ issueId, isOpen, onClose, onUpdated }) => {
   const [addingTask, setAddingTask] = useState(false);
   const [statusUpdating, setStatusUpdating] = useState(false);
 
-  // Editable fields
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const [titleInput, setTitleInput] = useState('');
   const [isEditingDesc, setIsEditingDesc] = useState(false);
@@ -66,7 +78,7 @@ export const IssueDetailDrawer = ({ issueId, isOpen, onClose, onUpdated }) => {
         status: newStatus,
       });
     } catch (err) {
-      console.warn('Backend status update note:', err?.response?.data?.message || err.message);
+      console.warn('Status update error:', err?.response?.data?.message || err.message);
     } finally {
       setStatusUpdating(false);
     }
@@ -82,7 +94,7 @@ export const IssueDetailDrawer = ({ issueId, isOpen, onClose, onUpdated }) => {
         priority: newPriority,
       });
     } catch (err) {
-      console.warn('Backend priority update note:', err?.response?.data?.message || err.message);
+      console.warn('Priority update error:', err?.response?.data?.message || err.message);
     }
   };
 
@@ -189,16 +201,16 @@ export const IssueDetailDrawer = ({ issueId, isOpen, onClose, onUpdated }) => {
         {/* Drawer Header */}
         <div className="px-6 py-4 border-b border-slate-800 flex items-center justify-between">
           <div className="flex items-center space-x-2">
-            <span className="text-[11px] font-mono text-slate-500">
-              ISSUE-{issueId?.slice(0, 8)}
+            <span className="text-xs font-medium text-slate-400">
+              Issue Details
             </span>
             {issue && (
               <>
-                <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${statusColors[issue.status]}`}>
-                  {issue.status}
+                <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${statusColors[issue.status]}`}>
+                  {STATUS_LABELS[issue.status] || issue.status}
                 </span>
-                <span className={`text-[10px] font-mono px-2 py-0.5 rounded-full border ${priorityColors[issue.priority]}`}>
-                  {issue.priority}
+                <span className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${priorityColors[issue.priority]}`}>
+                  {PRIORITY_LABELS[issue.priority] || issue.priority}
                 </span>
               </>
             )}
@@ -215,7 +227,7 @@ export const IssueDetailDrawer = ({ issueId, isOpen, onClose, onUpdated }) => {
         {loading ? (
           <div className="flex-1 flex flex-col items-center justify-center space-y-2 text-slate-500">
             <Loader2 className="w-6 h-6 animate-spin text-brand-400" />
-            <span className="text-xs font-mono">Loading issue details...</span>
+            <span className="text-xs">Loading details...</span>
           </div>
         ) : !issue ? (
           <div className="flex-1 flex items-center justify-center text-slate-500 text-xs">
@@ -276,18 +288,18 @@ export const IssueDetailDrawer = ({ issueId, isOpen, onClose, onUpdated }) => {
             <div className="p-3.5 rounded-xl bg-slate-900/80 border border-slate-800 grid grid-cols-2 gap-3 text-xs">
               <div>
                 <label className="text-[10px] font-semibold text-slate-500 uppercase block mb-1">
-                  Status Column
+                  Status
                 </label>
                 <select
                   value={issue.status}
                   disabled={statusUpdating}
                   onChange={(e) => handleStatusChange(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-200 text-xs font-mono focus:border-brand-500"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-200 text-xs focus:border-brand-500 focus:outline-none"
                 >
-                  <option value="OPEN">OPEN</option>
-                  <option value="IN_PROGRESS">IN_PROGRESS</option>
-                  <option value="RESOLVED">RESOLVED</option>
-                  <option value="CLOSED">CLOSED</option>
+                  <option value="OPEN">Open</option>
+                  <option value="IN_PROGRESS">In Progress</option>
+                  <option value="RESOLVED">Resolved</option>
+                  <option value="CLOSED">Closed</option>
                 </select>
               </div>
 
@@ -298,12 +310,12 @@ export const IssueDetailDrawer = ({ issueId, isOpen, onClose, onUpdated }) => {
                 <select
                   value={issue.priority}
                   onChange={(e) => handlePriorityChange(e.target.value)}
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-200 text-xs font-mono focus:border-brand-500"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-slate-200 text-xs focus:border-brand-500 focus:outline-none"
                 >
-                  <option value="LOW">LOW</option>
-                  <option value="MEDIUM">MEDIUM</option>
-                  <option value="HIGH">HIGH</option>
-                  <option value="CRITICAL">CRITICAL</option>
+                  <option value="LOW">Low</option>
+                  <option value="MEDIUM">Medium</option>
+                  <option value="HIGH">High</option>
+                  <option value="CRITICAL">Critical</option>
                 </select>
               </div>
             </div>
@@ -355,7 +367,7 @@ export const IssueDetailDrawer = ({ issueId, isOpen, onClose, onUpdated }) => {
               ) : (
                 <div
                   onClick={() => setIsEditingDesc(true)}
-                  className="p-4 rounded-xl bg-slate-950/60 border border-slate-800/80 text-xs text-slate-300 leading-relaxed whitespace-pre-wrap font-sans cursor-pointer hover:border-slate-700 transition-colors"
+                  className="p-4 rounded-xl bg-slate-950/60 border border-slate-800/80 text-xs text-slate-300 leading-relaxed whitespace-pre-wrap cursor-pointer hover:border-slate-700 transition-colors"
                 >
                   {issue.description || 'No description provided. Click to add one.'}
                 </div>
@@ -367,16 +379,15 @@ export const IssueDetailDrawer = ({ issueId, isOpen, onClose, onUpdated }) => {
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center space-x-1.5">
                   <CheckSquare className="w-3.5 h-3.5 text-brand-400" />
-                  <span>Subtask Checklist</span>
+                  <span>Subtasks</span>
                 </h3>
                 {tasks.length > 0 && (
-                  <span className="text-[11px] font-mono text-brand-300">
+                  <span className="text-[11px] font-medium text-brand-300">
                     {completedCount} of {tasks.length} completed
                   </span>
                 )}
               </div>
 
-              {/* Progress bar */}
               {tasks.length > 0 && (
                 <div className="w-full bg-slate-900 rounded-full h-1.5 overflow-hidden">
                   <div
@@ -386,7 +397,6 @@ export const IssueDetailDrawer = ({ issueId, isOpen, onClose, onUpdated }) => {
                 </div>
               )}
 
-              {/* Task Items */}
               <div className="space-y-1.5">
                 {tasks.map((task) => (
                   <div
@@ -422,14 +432,13 @@ export const IssueDetailDrawer = ({ issueId, isOpen, onClose, onUpdated }) => {
                 ))}
               </div>
 
-              {/* Add Subtask Form */}
               <form onSubmit={handleAddTask} className="flex items-center space-x-2 pt-1">
                 <input
                   type="text"
                   required
                   value={newTaskTitle}
                   onChange={(e) => setNewTaskTitle(e.target.value)}
-                  placeholder="Add a subtask checklist item..."
+                  placeholder="Add a subtask..."
                   className="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-100 placeholder-slate-600 focus:outline-none focus:border-brand-500"
                 />
                 <button
